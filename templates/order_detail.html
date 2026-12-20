@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Заявка №{{ order.id|default('') }} — ОмскСпецТех{% endblock %}
+{% block content %}
+{% if order is defined and order %}
+<section class="site-container detail-page">
+  <a class="back-link" href="{{ base_path }}/market">← К открытым заявкам</a>
+  <div class="detail-header"><div><p class="eyebrow">Заявка №{{ order.id }}</p><h1>{{ order.category|default('Запрос техники') }}</h1></div><span class="status-tag status-large">{{ order_statuses.get(order.status, order.status) if order_statuses is defined else order.status|default('Статус не указан') }}</span></div>
+  {% if telegram_status == 'sent' %}<div class="alert alert-success" role="status">Уведомление о заявке отправлено в Telegram.</div>{% elif telegram_status == 'not_configured' %}<div class="alert alert-info" role="status">Заявка сохранена. Telegram-уведомления включатся после настройки токена и ID чата.</div>{% elif telegram_status == 'failed' %}<div class="alert alert-warning" role="status">Заявка сохранена, но Telegram не подтвердил доставку уведомления.</div>{% endif %}
+  <div class="detail-layout">
+    <article class="detail-main">
+      <div class="detail-block"><p class="eyebrow">Описание задачи</p><p class="detail-description">{{ order.description|default('Описание не добавлено.') }}</p></div>
+      <div class="detail-facts">
+        <div><span>Адрес работ</span><strong>{{ order.address|default('—') }}</strong></div>
+        <div><span>Дата</span><strong>{{ order.work_date|default('—') }}</strong></div>
+        <div><span>Продолжительность</span><strong>{% if order.hours is defined %}{{ order.hours }} ч{% else %}—{% endif %}</strong></div>
+        <div><span>Ориентировочная стоимость</span><strong>{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}Не указана{% endif %}</strong></div>
+      </div>
+      {% if bids is defined and bids %}
+        <div class="bids-section"><div class="section-heading"><div><p class="eyebrow">Предложения владельцев</p><h2>Отклики</h2></div><span class="count-pill">{{ bids|length }}</span></div>
+          {% for bid in bids %}<article class="bid-card"><div class="bid-card-head"><strong>{{ bid.price }} ₽</strong><time>{{ bid.created_at|default('') }}</time></div><p>{{ bid.comment|default('Без комментария') }}</p><p class="bid-vehicle">Техника: {{ bid.vehicle.title|default('не указана') }}</p>
+            {% if user is defined and user and user.role == 'client' and not order.selected_bid_id %}
+              <form method="post" action="{{ base_path }}/orders/{{ order.id }}" class="bid-select-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><input type="hidden" name="selected_bid_id" value="{{ bid.id }}"><button class="button button-outline button-small" type="submit">Выбрать предложение</button></form>
+            {% endif %}
+          </article>{% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-inline"><strong>Предложений пока нет</strong><p>Когда владелец откликнется, его условия появятся здесь.</p></div>
+      {% endif %}
+    </article>
+    <aside class="detail-aside">
+      <div class="aside-price"><span>Ориентир по заявке</span><strong>{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}—{% endif %}</strong></div>
+      {% if user is defined and user and user.role == 'owner' %}
+      <form method="post" action="{{ base_path }}/orders/{{ order.id }}" class="bid-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+        <h2>Предложить условия</h2>
+        {% if bid_errors %}<div class="form-alert" role="alert">{% for error in bid_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        <label class="field-label">Техника <select class="field-control" name="vehicle_id" required><option value="">Выберите технику</option>{% for vehicle in vehicles|default([]) %}<option value="{{ vehicle.id }}">{{ vehicle.title|default(vehicle.category) }}</option>{% endfor %}</select></label>
+        <label class="field-label">Цена, ₽ <input class="field-control" type="number" min="0" step="1" name="price" required inputmode="numeric"></label>
+        <label class="field-label">Комментарий <textarea class="field-control field-textarea" name="comment" rows="3" placeholder="Условия и детали предложения"></textarea></label>
+        <button class="button button-primary button-full" type="submit">Отправить предложение</button>
+      </form>
+      {% endif %}
+      {% if invoice_url is defined and invoice_url %}<a class="button button-outline button-full invoice-link" href="{% if invoice_url.startswith('http') %}{{ invoice_url }}{% else %}{{ base_path }}{{ invoice_url if invoice_url.startswith('/') else '/' ~ invoice_url }}{% endif %}">Открыть счёт <span aria-hidden="true">↗</span></a>{% elif order.invoice_url is defined and order.invoice_url %}<a class="button button-outline button-full invoice-link" href="{% if order.invoice_url.startswith('http') %}{{ order.invoice_url }}{% else %}{{ base_path }}{{ order.invoice_url if order.invoice_url.startswith('/') else '/' ~ order.invoice_url }}{% endif %}">Открыть счёт <span aria-hidden="true">↗</span></a>{% endif %}
+      {% if order.selected_bid_id is defined and order.selected_bid_id %}<p class="selected-bid-note">Выбрано предложение №{{ order.selected_bid_id }}</p>{% endif %}
+    </aside>
+  </div>
+</section>
+{% else %}
+<section class="site-container empty-page"><p class="eyebrow">Заявка не найдена</p><h1>Не удалось открыть эту заявку.</h1><p>Проверьте ссылку или вернитесь к списку открытых заявок.</p><a class="button button-primary" href="{{ base_path }}/market">К заявкам</a></section>
+{% endif %}
+{% endblock %}

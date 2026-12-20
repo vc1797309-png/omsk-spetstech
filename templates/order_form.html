@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Новая заявка — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="site-container form-page">
+  <div class="form-intro"><p class="eyebrow">Новая задача</p><h1>Расскажите,<br><em>что нужно сделать.</em></h1><p>Чем точнее место, дата и объём работ, тем проще владельцам техники подготовить предложение.</p><div class="form-side-note"><span>01</span><p>Заявка будет отправлена местным владельцам подходящей техники.</p></div></div>
+  <form method="post" action="{{ base_path }}/orders/new" class="form-card" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    {% if errors %}<div class="form-alert" role="alert"><strong>Проверьте поля</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+    <div class="form-card-heading"><span class="step-number">01</span><div><h2>Параметры заявки</h2><p>Поля со звёздочкой обязательны</p></div></div>
+    <label class="field-label">Категория техники <span class="required">*</span>
+      <select class="field-control" name="category" required>
+        <option value="">Выберите категорию</option>{% for category in categories|default(['Экскаватор', 'Автовышка', 'Манипулятор', 'Грузовой транспорт']) %}<option value="{{ category }}"{% if form_data is defined and form_data.category == category %} selected{% endif %}>{{ category }}</option>{% endfor %}
+      </select>{% if field_errors is defined and field_errors.category %}<small class="field-error">{{ field_errors.category }}</small>{% endif %}
+    </label>
+    <label class="field-label">Округ / район <span class="required">*</span>
+      <select class="field-control" name="district" required>
+        {% for district in districts %}<option value="{{ district }}"{% if form_data is defined and form_data.district == district %} selected{% elif not form_data and district == 'Центральный АО' %} selected{% endif %}>{{ district }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field-label">Что нужно сделать? <span class="required">*</span>
+      <textarea class="field-control field-textarea" name="description" rows="4" required placeholder="Кратко опишите задачу и условия на объекте">{{ form_data.description|default('') if form_data is defined }}</textarea>{% if field_errors is defined and field_errors.description %}<small class="field-error">{{ field_errors.description }}</small>{% endif %}
+    </label>
+    <label class="field-label">Адрес объекта <span class="required">*</span>
+      <input class="field-control" name="address" value="{{ form_data.address|default('') if form_data is defined }}" required placeholder="Улица, дом или ориентир">
+    </label>
+    <div class="field-grid">
+      <label class="field-label">Широта <input class="field-control" type="number" step="any" name="lat" value="{{ form_data.lat|default('') if form_data is defined }}" placeholder="54.9893" inputmode="decimal"></label>
+      <label class="field-label">Долгота <input class="field-control" type="number" step="any" name="lon" value="{{ form_data.lon|default('') if form_data is defined }}" placeholder="73.3682" inputmode="decimal"></label>
+    </div>
+    <div class="field-grid">
+      <label class="field-label">Дата работ <span class="required">*</span><input class="field-control" type="date" name="work_date" min="{{ today }}" value="{{ form_data.work_date|default('') if form_data is defined }}" required></label>
+      <label class="field-label">Часов работы <span class="required">*</span><input class="field-control" type="number" min="1" step="1" name="hours" value="{{ form_data.hours|default('') if form_data is defined }}" required placeholder="Например, 4" inputmode="numeric"></label>
+    </div>
+    <label class="field-label">Расстояние, км
+      <input class="field-control" type="number" min="0" step="1" name="distance_km" value="{{ form_data.distance_km|default('') if form_data is defined }}" placeholder="Если известно" inputmode="numeric">
+      <small class="field-hint">Укажите расстояние до объекта за пределами Омска, если нужен выезд.</small>
+    </label>
+    <p class="field-hint">Ориентировочную стоимость система рассчитает автоматически с учётом минимального времени и выезда.</p>
+    <div class="form-submit-row"><button class="button button-primary" type="submit">Опубликовать заявку <span aria-hidden="true">→</span></button><p>Отправляя форму, вы создаёте заявку в системе.</p></div>
+  </form>
+</section>
+{% endblock %}

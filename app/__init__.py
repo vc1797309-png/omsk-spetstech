@@ -1,0 +1,1 @@
+"""ОмскСпецТех application package."""

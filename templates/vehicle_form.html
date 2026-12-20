@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Добавить технику — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="site-container form-page">
+  <div class="form-intro"><p class="eyebrow">Парк техники</p><h1>Добавьте машину<br><em>на линию.</em></h1><p>Заполните карточку — так заказчикам будет проще оценить соответствие своей задаче.</p><div class="form-side-note"><span>02</span><p>Укажите доступность, расположение и минимальное время работы.</p></div></div>
+  <form method="post" action="{{ base_path }}/vehicles/new" class="form-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="form-card-heading"><span class="step-number">01</span><div><h2>Карточка техники</h2><p>Все значения можно уточнить позже</p></div></div>
+    {% if errors %}<div class="form-alert" role="alert"><strong>Проверьте поля</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+    <label class="field-label">Категория <span class="required">*</span><select class="field-control" name="category" required><option value="">Выберите категорию</option>{% for category in categories|default(['Экскаватор', 'Автовышка', 'Манипулятор', 'Грузовой транспорт']) %}<option value="{{ category }}"{% if form_data is defined and form_data.category == category %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+    <label class="field-label">Название <span class="required">*</span><input class="field-control" name="title" value="{{ form_data.title|default('') if form_data is defined }}" required placeholder="Марка или короткое название"></label>
+    <label class="field-label">Характеристики
+      <textarea class="field-control field-textarea" name="specs_json" rows="4" placeholder="Укажите характеристики техники">{{ form_data.specs_json|default('') if form_data is defined }}</textarea>
+      <small class="field-hint">Сведения для карточки техники.</small>
+    </label>
+    <div class="field-grid">
+      <label class="field-label">Цена за час, ₽ <span class="required">*</span><input class="field-control" type="number" name="price_per_hour" min="0" step="1" value="{{ form_data.price_per_hour|default('') if form_data is defined }}" required inputmode="numeric"></label>
+      <label class="field-label">Минимум часов <span class="required">*</span><input class="field-control" type="number" name="min_hours" min="1" step="1" value="{{ form_data.min_hours|default('') if form_data is defined }}" required inputmode="numeric"></label>
+    </div>
+    <label class="field-label">Район Омска <span class="required">*</span><select class="field-control" name="district" required><option value="">Выберите район</option>{% for district in districts|default(['Центральный', 'Октябрьский', 'Ленинский', 'Советский', 'Кировский']) %}<option value="{{ district }}"{% if form_data is defined and form_data.district == district %} selected{% endif %}>{{ district }}</option>{% endfor %}</select></label>
+    <div class="field-grid">
+      <label class="field-label">Широта <input class="field-control" type="number" step="any" name="lat" value="{{ form_data.lat|default('') if form_data is defined }}" inputmode="decimal"></label>
+      <label class="field-label">Долгота <input class="field-control" type="number" step="any" name="lon" value="{{ form_data.lon|default('') if form_data is defined }}" inputmode="decimal"></label>
+    </div>
+    <div class="field-note"><strong>Статус после добавления: «Свободна».</strong><p>Карточка сначала пройдёт проверку администратора. После одобрения статус можно будет менять в кабинете.</p></div>
+    <label class="field-label">Ссылка на фото <input class="field-control" type="url" name="photo_url" value="{{ form_data.photo_url|default('') if form_data is defined }}" placeholder="https://"></label>
+    <button class="button button-primary button-full" type="submit">Сохранить карточку <span aria-hidden="true">→</span></button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Кабинет владельца — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="site-container dashboard-page">
+  <div class="dashboard-heading"><div><p class="eyebrow">Кабинет владельца</p><h1>Ваша техника.<br><em>Ваши условия.</em></h1><p>Управляйте карточками и смотрите заявки в Омске.</p></div><a class="button button-primary" href="{{ base_path }}/vehicles/new">Добавить технику <span aria-hidden="true">+</span></a></div>
+  {% if user is defined and user %}<div class="profile-strip"><span>{{ user.full_name|default('') }}</span><span>{{ user.company_name|default('Компания не указана') }}</span><span>Баланс: {{ user.balance|default('—') }} ₽</span></div>{% endif %}
+  <div class="dashboard-two-col">
+    <section><div class="section-heading compact-heading"><div><p class="eyebrow">Парк</p><h2>Моя техника</h2></div></div>
+      {% set owner_vehicles = vehicles|default([]) %}
+      {% if owner_vehicles %}<div class="owner-vehicle-list">{% for vehicle in owner_vehicles %}<article class="owner-vehicle"><div><span class="category-tag">{{ vehicle.category|default('Техника') }}</span><h3>{{ vehicle.title|default('Без названия') }}</h3><p>{{ vehicle.district|default('Район не указан') }} · {{ vehicle_statuses.get(vehicle.status, vehicle.status) if vehicle_statuses is defined else vehicle.status|default('Статус не указан') }}</p></div><strong>{{ vehicle.price_per_hour|default('—') }} ₽<small> / час</small></strong><form method="post" action="{{ base_path }}/vehicles/{{ vehicle.id }}/status" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small" type="submit">{% if vehicle.status == 'free' %}Сделать занятой{% else %}Сделать свободной{% endif %}</button></form></article>{% endfor %}</div>
+      {% else %}<div class="empty-inline"><strong>Техники пока нет</strong><p>Добавьте карточку, чтобы указывать её в предложениях.</p><a href="{{ base_path }}/vehicles/new" class="text-link">Добавить технику →</a></div>{% endif %}
+    </section>
+    <section><div class="section-heading compact-heading"><div><p class="eyebrow">Новые возможности</p><h2>Открытые заявки</h2></div><a href="{{ base_path }}/market" class="text-link">Все →</a></div>
+      {% set open_orders = orders|default([]) %}
+      {% if open_orders %}<div class="owner-order-list">{% for order in open_orders[:5] %}<a href="{{ base_path }}/orders/{{ order.id }}" class="owner-order"><span class="category-tag">{{ order.category|default('Заявка') }}</span><strong>{{ order.address|default('Омск') }}</strong><small>{{ order.work_date|default('Дата не указана') }} · {{ order.hours|default('—') }} ч</small></a>{% endfor %}</div>
+      {% else %}<div class="empty-inline"><strong>Новых заявок пока нет</strong><p>Открытые запросы появятся в этой колонке.</p><a href="{{ base_path }}/market" class="text-link">Посмотреть рынок →</a></div>{% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}

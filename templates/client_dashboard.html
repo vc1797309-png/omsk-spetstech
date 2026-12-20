@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Кабинет заказчика — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="site-container dashboard-page">
+  <div class="dashboard-heading"><div><p class="eyebrow">Кабинет заказчика</p><h1>Добрый день, {{ user.full_name|default('') if user is defined and user else '' }}.</h1><p>Ваши заявки и их текущий статус.</p></div><a class="button button-primary" href="{{ base_path }}/orders/new">Новая заявка <span aria-hidden="true">+</span></a></div>
+  {% if user is defined and user %}<div class="profile-strip"><span>{{ user.email|default('') }}</span><span>{{ user.phone|default('Телефон не указан') }}</span><span>Баланс: {{ user.balance|default('—') }} ₽</span></div>{% endif %}
+  {% set client_orders = orders|default([]) %}
+  {% if client_orders %}<div class="dashboard-list">{% for order in client_orders %}
+    <a class="dashboard-row" href="{{ base_path }}/orders/{{ order.id }}"><div><span class="category-tag">{{ order.category|default('Заявка') }}</span><h2>{{ order.description|default('Заявка на технику') }}</h2><p>{{ order.address|default('—') }} · {{ order.work_date|default('Дата не указана') }}</p></div><div class="dashboard-row-status"><span class="status-tag">{{ order_statuses.get(order.status, order.status) if order_statuses is defined else order.status|default('Статус не указан') }}</span><strong>{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}—{% endif %}</strong></div></a>
+  {% endfor %}</div>{% else %}
+    <div class="empty-panel"><div class="empty-illustration" aria-hidden="true"><span></span><span></span><span></span></div><p class="eyebrow">Заявок пока нет</p><h2>Поставим первую задачу на линию.</h2><p>Добавьте описание, место и время работ — владельцы техники смогут подготовить предложения.</p><a class="button button-primary" href="{{ base_path }}/orders/new">Создать заявку</a></div>
+  {% endif %}
+</section>
+{% endblock %}

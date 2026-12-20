@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Вход — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="auth-page">
+  <div class="auth-aside"><p class="eyebrow eyebrow-light">Диспетчерская Омска</p><h1>Снова<br>на линии.</h1><p>Войдите, чтобы управлять заявками и предложениями.</p><div class="auth-aside-coordinate">54.9893° N<br>73.3682° E</div></div>
+  <div class="auth-main">
+    <form method="post" action="{{ base_path }}/login" class="form-card auth-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+      <input type="hidden" name="next" value="{{ next|default('') }}">
+      <p class="eyebrow">Добро пожаловать</p><h2>Вход в кабинет</h2>
+      {% if error %}<div class="form-alert" role="alert">{{ error }}</div>{% endif %}
+      {% if errors %}<div class="form-alert" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+      <label class="field-label">Электронная почта <input class="field-control" type="email" name="email" value="{{ form_data.email|default('') if form_data is defined }}" autocomplete="email" required></label>
+      <label class="field-label">Пароль <input class="field-control" type="password" name="password" autocomplete="current-password" required></label>
+      <button class="button button-primary button-full" type="submit">Войти <span aria-hidden="true">→</span></button>
+      <div class="demo-login-actions" aria-label="Демо-вход">
+        <button class="button button-outline button-full" type="submit" name="demo_role" value="client" formnovalidate>Войти как Клиент</button>
+        <button class="button button-outline button-full" type="submit" name="demo_role" value="admin" formnovalidate>Войти как Админ</button>
+      </div>
+      <p class="auth-switch">Впервые здесь? <a href="{{ base_path }}/register">Создать аккаунт</a></p>
+    </form>
+  </div>
+</section>
+{% endblock %}

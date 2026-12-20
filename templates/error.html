@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Ошибка — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="site-container empty-page" role="alert">
+  <p class="eyebrow">Диспетчерская · {{ status_code|default('ошибка') }}</p>
+  <h1>{{ error_title|default('Не удалось выполнить запрос.') }}</h1>
+  <p>{{ error_message|default('Попробуйте вернуться на главную или открыть список заявок.') }}</p>
+  <div class="flex flex-wrap gap-3">
+    <a class="button button-primary" href="{{ base_path }}/">На главную</a>
+    <a class="button button-outline" href="{{ base_path }}/market">Открытые заявки</a>
+  </div>
+</section>
+{% endblock %}

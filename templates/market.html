@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Открытые заявки — ОмскСпецТех{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="site-container"><p class="eyebrow"><span class="live-dot"></span> Линия заявок</p><h1>Работа рядом.<br><em>Условия — ваши.</em></h1><p>Открытые запросы на спецтехнику и грузовые услуги в Омске.</p></div></section>
+<section class="site-container content-section">
+  <form method="get" action="{{ base_path }}/market" class="filter-bar">
+    <label class="field-label">Категория
+      <select name="category" class="field-control"><option value="">Все категории</option>{% for category in categories|default(['Экскаватор', 'Автовышка', 'Манипулятор', 'Грузовой транспорт']) %}<option value="{{ category }}"{% if selected_category|default(category_filter|default('')) == category %} selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+    </label>
+    <label class="field-label">Район
+      <select name="district" class="field-control"><option value="">Весь Омск</option>{% for district in districts|default(['Центральный', 'Октябрьский', 'Ленинский', 'Советский', 'Кировский']) %}<option value="{{ district }}"{% if selected_district|default(district_filter|default('')) == district %} selected{% endif %}>{{ district }}</option>{% endfor %}</select>
+    </label>
+    <button class="button button-primary" type="submit">Показать заявки</button>
+    <a class="filter-reset" href="{{ base_path }}/market">Сбросить</a>
+  </form>
+  {% set open_orders = orders|default([]) %}
+  {% if open_orders %}
+    <div class="market-list">{% for order in open_orders %}
+      <article class="market-card">
+        <div class="market-card-top"><span class="category-tag">{{ order.category|default('Спецтехника') }}</span><span class="status-tag">{{ order_statuses.get(order.status, order.status) if order_statuses is defined else order.status|default('Открыта') }}</span></div>
+        <h2><a href="{{ base_path }}/orders/{{ order.id }}">{{ order.description|default('Заявка на услугу') }}</a></h2>
+        <div class="market-details"><span><b>Округ</b>{{ order.district|default('—') }}</span><span><b>Дата</b>{{ order.work_date|default('—') }}</span><span><b>Часы</b>{{ order.hours|default('—') }}</span></div>
+        <div class="market-card-bottom"><strong>{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}Цена по предложению{% endif %}</strong><a class="text-link" href="{{ base_path }}/orders/{{ order.id }}">Посмотреть заявку <span aria-hidden="true">→</span></a></div>
+      </article>
+    {% endfor %}</div>
+  {% else %}
+    <div class="empty-panel"><div class="empty-illustration" aria-hidden="true"><span></span><span></span><span></span></div><p class="eyebrow">Заявок пока нет</p><h2>Пустая линия — тоже хороший знак.</h2><p>Попробуйте изменить фильтр или оставьте свою заявку, чтобы начать поиск исполнителя.</p><a class="button button-primary" href="{{ base_path }}/orders/new">Создать заявку</a></div>
+  {% endif %}
+</section>
+{% endblock %}
