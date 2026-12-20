@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Каталог техники — ОмскСпецТех{% endblock %}
+{% block description %}Каталог спецтехники и грузового транспорта владельцев в Омске.{% endblock %}
+{% block content %}
+<section class="page-hero catalog-hero">
+  <div class="site-container">
+    <p class="eyebrow"><span class="live-dot"></span> Каталог владельцев</p>
+    <h1>Техника в городе.<br><em>Условия на виду.</em></h1>
+    <p>Подберите исполнителя по категории и району. Доступность и цену уточняйте по карточке техники.</p>
+  </div>
+</section>
+<section class="site-container catalog-page">
+  <form method="get" action="{{ base_path }}/catalog" class="filter-bar catalog-filters" aria-label="Фильтры каталога техники">
+    <label class="field-label">Категория
+      <select class="field-control" name="category">
+        <option value="">Все категории</option>
+        {% for category in categories|default(['Экскаватор', 'Автовышка', 'Манипулятор', 'Грузовой транспорт']) %}
+          <option value="{{ category }}"{% if selected_category|default(category_filter|default('')) == category %} selected{% endif %}>{{ category }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field-label">Район
+      <select class="field-control" name="district">
+        <option value="">Весь Омск</option>
+        {% for district in districts|default(['Центральный', 'Октябрьский', 'Ленинский', 'Советский', 'Кировский']) %}
+          <option value="{{ district }}"{% if selected_district|default(district_filter|default('')) == district %} selected{% endif %}>{{ district }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button button-primary" type="submit">Применить фильтры</button>
+    <a class="filter-reset" href="{{ base_path }}/catalog">Сбросить</a>
+  </form>
+
+  {% set catalog_vehicles = vehicles|default([]) %}
+  <div class="catalog-results-heading">
+    <div><p class="eyebrow">Результаты поиска</p><h2>Доступная техника</h2></div>
+    <p class="catalog-count" aria-live="polite"><strong>{{ catalog_vehicles|length }}</strong> {% if catalog_vehicles|length == 1 %}карточка{% elif catalog_vehicles|length in [2, 3, 4] %}карточки{% else %}карточек{% endif %}</p>
+  </div>
+
+  <section id="catalog-map" class="catalog-map" data-center-lat="54.9893" data-center-lon="73.3682" role="region" aria-label="Карта расположения техники в Омске">
+    <div class="catalog-map-grid" aria-hidden="true"></div>
+    <div class="catalog-map-river" aria-hidden="true"></div>
+    <span class="catalog-map-city">ОМСК · 54.9893, 73.3682</span>
+    {% for vehicle in catalog_vehicles %}
+      {% if vehicle.lat is defined and vehicle.lat != none and vehicle.lon is defined and vehicle.lon != none %}
+        <span class="catalog-map-marker" data-vehicle-id="{{ vehicle.id }}" data-lat="{{ vehicle.lat }}" data-lon="{{ vehicle.lon }}" title="{{ vehicle.title|default(vehicle.category) }}" aria-label="{{ vehicle.title|default(vehicle.category) }}: {{ vehicle.district|default('Омск') }}"></span>
+      {% endif %}
+    {% endfor %}
+    {% if not catalog_vehicles %}<p class="catalog-map-empty">Здесь появятся отметки техники после загрузки результатов.</p>{% else %}<p class="catalog-map-hint">Расположение по данным карточек</p>{% endif %}
+  </section>
+
+  {% if catalog_vehicles %}
+    <div class="catalog-grid">
+      {% for vehicle in catalog_vehicles %}
+        <article class="catalog-card" data-vehicle-id="{{ vehicle.id }}">
+          <div class="catalog-card-image">
+            <img src="{{ vehicle_photo_url(vehicle) }}" alt="{{ vehicle.title|default(vehicle.category) }} в Омске" loading="lazy">
+            <span class="catalog-district">{{ vehicle.district|default('Район не указан') }}</span>
+            <span class="availability-pill {% if vehicle.status == 'free' %}availability-free{% else %}availability-busy{% endif %}"><i></i>{% if vehicle.status == 'free' %}Свободен{% elif vehicle.status == 'busy' %}На объекте{% else %}На обслуживании{% endif %}</span>
+          </div>
+          <div class="catalog-card-content">
+            <div class="catalog-card-heading"><p class="eyebrow">{{ vehicle.category|default('Техника') }}</p><span class="status-tag">{{ vehicle_statuses.get(vehicle.status, vehicle.status) if vehicle_statuses is defined else vehicle.status|default('Статус не указан') }}</span></div>
+            <h3><a href="{{ base_path }}/vehicles/{{ vehicle.id }}">{{ vehicle.title|default('Техника владельца') }}</a></h3>
+            {% if vehicle.specs_json %}
+              <div class="catalog-specs">
+                {% if vehicle.specs_json is mapping %}
+                  {% for key, value in vehicle.specs_json.items() %}<span><b>{{ key }}</b>{{ value }}</span>{% endfor %}
+                {% else %}
+                  <p>{{ vehicle.specs_json }}</p>
+                {% endif %}
+              </div>
+            {% endif %}
+            <div class="catalog-card-meta">
+              <strong>{{ vehicle.price_per_hour|default('—') }} ₽<small> / час</small></strong>
+              <span>Минимум {{ vehicle.min_hours|default('—') }} ч</span>
+            </div>
+            {% if vehicle.lat is defined and vehicle.lat and vehicle.lon is defined and vehicle.lon %}
+              <span class="catalog-coordinates">Координаты: {{ vehicle.lat }}, {{ vehicle.lon }}</span>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-panel catalog-empty">
+      <div class="empty-illustration" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="eyebrow">Подходящих карточек нет</p>
+      <h2>По этому запросу техника не найдена.</h2>
+      <p>Измените категорию или район. Можно также сбросить фильтры и посмотреть весь каталог.</p>
+      <a class="button button-outline" href="{{ base_path }}/catalog">Показать весь каталог</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

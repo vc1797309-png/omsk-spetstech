@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Управление — ОмскСпецТех{% endblock %}
+{% block description %}Администрирование и модерация каталога техники ОмскСпецТех.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block content %}
+<section class="site-container dashboard-page">
+  <div class="dashboard-heading"><div><p class="eyebrow">Диспетчерская · администратор</p><h1>Сводка<br><em>по линии.</em></h1><p>Пользователи, техника и заявки, доступные системе.</p></div><span class="admin-stamp">ОМСК<br><strong>55°</strong></span></div>
+  <div class="admin-metrics">
+    <div><span>Пользователи</span><strong>{{ users|length if users is defined else '—' }}</strong></div>
+    <div><span>Техника</span><strong>{{ vehicles|length if vehicles is defined else '—' }}</strong></div>
+    <div><span>Заявки</span><strong>{{ orders|length if orders is defined else '—' }}</strong></div>
+  </div>
+  {% if district_counts %}<section class="admin-table-section"><div class="section-heading compact-heading"><div><p class="eyebrow">География</p><h2>Техника по округам</h2></div></div><div class="admin-district-grid">{% for district, count in district_counts %}<div><span>{{ district }}</span><strong>{{ count }}</strong></div>{% endfor %}</div></section>{% endif %}
+  <div class="admin-table-section"><div class="section-heading compact-heading"><div><p class="eyebrow">Система</p><h2>Пользователи</h2></div></div>
+    {% if users is defined and users %}<div class="table-scroll"><table class="data-table"><thead><tr><th>Имя</th><th>Роль</th><th>Компания</th><th>Почта</th><th>Телефон</th><th>Баланс</th><th>Доступ</th></tr></thead><tbody>{% for person in users %}<tr><td>{{ person.full_name|default('—') }}</td><td>{{ role_labels.get(person.role, person.role) if role_labels is defined else person.role|default('—') }}</td><td>{{ person.company_name|default('—') }}</td><td>{{ person.email|default('—') }}</td><td>{{ person.phone|default('—') }}</td><td>{{ person.balance|default('—') }} ₽</td><td><form method="post" action="{{ base_path }}/admin/users/{{ person.id }}/toggle" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small" type="submit">{% if person.is_active %}Отключить{% else %}Включить{% endif %}</button></form></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-inline"><strong>Список пользователей пуст</strong><p>Здесь отобразятся пользователи, доступные администратору.</p></div>{% endif %}
+  </div>
+  <div class="dashboard-two-col admin-lists">
+    <section class="admin-table-section"><div class="section-heading compact-heading"><div><p class="eyebrow">Парк</p><h2>Техника</h2></div></div>
+      {% if vehicles is defined and vehicles %}<div class="admin-mini-list">{% for vehicle in vehicles %}<div class="admin-vehicle-row"><div><span>{{ vehicle.category|default('Техника') }}</span><strong>{{ vehicle.title|default('—') }}</strong><small>{{ vehicle.district|default('—') }} · {{ vehicle_statuses.get(vehicle.status, vehicle.status) if vehicle_statuses is defined else vehicle.status|default('—') }} · {% if vehicle.is_approved %}На линии{% else %}Ожидает модерации{% endif %}</small></div><div class="admin-actions"><form method="post" action="{{ base_path }}/admin/vehicles/{{ vehicle.id }}/moderate" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small" type="submit" name="action" value="approve">Одобрить</button></form><form method="post" action="{{ base_path }}/admin/vehicles/{{ vehicle.id }}/moderate" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small button-reject" type="submit" name="action" value="reject">Отклонить</button></form></div></div>{% endfor %}</div>{% else %}<div class="empty-inline"><strong>Нет карточек техники</strong></div>{% endif %}
+    </section>
+    <section class="admin-table-section"><div class="section-heading compact-heading"><div><p class="eyebrow">Обращения</p><h2>Заявки</h2></div></div>
+      {% if orders is defined and orders %}<div class="admin-mini-list">{% for order in orders %}<a href="{{ base_path }}/orders/{{ order.id }}"><span>{{ order.category|default('Заявка') }}</span><strong>{{ order.district|default('Омск') }}</strong><small>{{ order_statuses.get(order.status, order.status) if order_statuses is defined else order.status|default('—') }} · {{ order.work_date|default('') }}</small></a>{% endfor %}</div>{% else %}<div class="empty-inline"><strong>Нет заявок</strong></div>{% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}

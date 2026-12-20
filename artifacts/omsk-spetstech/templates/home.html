@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}ОмскСпецТех — спецтехника и грузовые услуги в Омске{% endblock %}
+{% block description %}Аренда спецтехники и грузоперевозки в Омске и Омской области. Каталог техники, карта, калькулятор стоимости и подбор исполнителя.{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="site-container hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="live-dot"></span> Омск · диспетчерская заявок</p>
+      <h1>Нужна техника?<br><em>Найдём рядом.</em></h1>
+      <p class="hero-intro">Экскаватор на объект, автовышка к фасаду, грузовой транспорт на маршрут. Одна заявка — предложения от местных владельцев.</p>
+      <form action="{{ base_path }}/catalog" method="get" class="hero-search" aria-label="Поиск техники и заявок">
+        <label class="search-field"><span>Район</span>
+          <select name="district" aria-label="Выберите район Омска">
+            <option value="">Весь Омск</option>
+            {% for district in districts|default(['Центральный', 'Октябрьский', 'Ленинский', 'Советский', 'Кировский']) %}<option value="{{ district }}"{% if selected_district|default('') == district %} selected{% endif %}>{{ district }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="search-field"><span>Тип техники</span>
+          <select name="category" aria-label="Выберите категорию техники">
+            <option value="">Любая категория</option>
+            {% for category in categories|default([]) %}<option value="{{ category }}"{% if selected_category|default('') == category %} selected{% endif %}>{{ category }}</option>{% endfor %}
+            {% if not categories|default([]) %}<option value="Экскаватор">Экскаватор</option><option value="Автовышка">Автовышка</option><option value="Манипулятор">Манипулятор</option><option value="Грузовой транспорт">Грузовой транспорт</option>{% endif %}
+          </select>
+        </label>
+        <button class="button button-primary search-submit" type="submit">Найти технику <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="hero-footnote"><span class="mini-line"></span> Без долгих согласований. По делу.</div>
+    </div>
+    <div class="hero-visual" aria-label="Спецтехника на стройке в Омске">
+      <img class="hero-photo" src="{{ base_path }}/static/images/hero-omsk-equipment.jpg?v={{ static_version }}" alt="Экскаватор на городской строительной площадке в Омске" fetchpriority="high">
+      <div class="hero-photo-shade" aria-hidden="true"></div>
+      <div class="visual-coordinate">ОМСК · 54.9893° N<br>73.3682° E</div>
+      <div class="hero-monitor-card">
+        <p class="hero-monitor-label"><span class="live-dot"></span> Диспетчерская Омска</p>
+        <div class="hero-machine-count"><strong>{{ available_vehicle_count|default(0) }}</strong><span>машин<br>свободно</span></div>
+        <p class="hero-district-count">{{ active_order_count|default(0) }} активных заявок · {{ active_district_count|default(0) }} округов в каталоге</p>
+        <div class="bridge-times">
+          <div><span>Ленинградский мост</span><strong>Проезд открыт*</strong></div>
+          <div><span>мост им. 60-летия Победы</span><strong>Проезд открыт*</strong></div>
+        </div>
+        <small>* Статус для демонстрации, не данные о дорожном трафике</small>
+      </div>
+      <div class="visual-caption"><span>01 / РАБОТАЕМ ПО ГОРОДУ</span><span>ЛОКАЛЬНЫЕ ВЛАДЕЛЬЦЫ</span></div>
+      <div class="visual-stamp">ОМСК<br><strong>55°</strong></div>
+    </div>
+  </div>
+</section>
+<section id="calculator" class="site-container section-pad" aria-labelledby="calculator-title">
+  <div class="section-heading"><div><p class="eyebrow">Быстрый ориентир</p><h2 id="calculator-title">Прикиньте стоимость</h2></div><p>Оценка для планирования. Итоговую цену подтвердит владелец техники.</p></div>
+  {% set calculator_vehicles = vehicles|default([]) %}
+  <div class="calculator" x-data="priceCalculator({{ calculator_vehicles[0].price_per_hour|default(0) if calculator_vehicles else 0 }}, {{ calculator_vehicles[0].min_hours|default(4) if calculator_vehicles else 4 }})">
+    <div class="calculator-controls">
+      <label class="field-label">Техника из каталога
+        <select @change="updateVehicle($event)" class="field-control" {% if not calculator_vehicles %}disabled{% endif %}>
+          {% for vehicle in calculator_vehicles %}<option value="{{ vehicle.price_per_hour|default(0) }}" data-minimum="{{ vehicle.min_hours|default(4) }}">{{ vehicle.title|default(vehicle.category|default('Техника')) }} · {{ vehicle.price_per_hour|default('—') }} ₽/ч</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field-label">Часов работы
+        <input class="field-control" type="number" min="1" max="24" x-model.number="hours" inputmode="numeric">
+      </label>
+      <label class="calculator-travel"><input type="checkbox" x-model="outsideCity"><span>Выезд за пределы Омска</span></label>
+      <label class="field-label" x-show="outsideCity" x-cloak>Расстояние, км
+        <input class="field-control" type="number" min="1" max="500" step="1" x-model.number="distanceKm" inputmode="numeric">
+      </label>
+    </div>
+    <div class="calculator-result"><span>Ориентировочно</span><strong x-text="formatTotal()">{% if calculator_vehicles %}{{ calculator_vehicles[0].price_per_hour|default(0) * calculator_vehicles[0].min_hours|default(4) }} ₽{% else %}—{% endif %}</strong><small>минимум {{ calculator_vehicles[0].min_hours|default(4) if calculator_vehicles else 4 }} ч. · выезд за город — 75 ₽/км</small></div>
+    <div class="calculator-note">Расчёт учитывает минимальное время работы и выезд; итоговую цену подтвердит владелец техники.</div>
+  </div>
+</section>
+<section class="ai-dispatcher-section" aria-labelledby="ai-dispatcher-title">
+  <div class="site-container ai-dispatcher" x-data='aiDispatcher({{ base_path|tojson }})'>
+    <div class="ai-dispatcher-copy">
+      <p class="eyebrow eyebrow-light">Подбор без долгих поисков</p>
+      <h2 id="ai-dispatcher-title">Не знаете, какая техника нужна?</h2>
+      <p>Спросите AI-диспетчера: опишите задачу — он предложит подходящую категорию и покажет ориентир по бюджету.</p>
+      <div class="ai-examples" aria-label="Примеры задач">
+        <button type="button" @click="ask('Вывезти 15 т грунта в Центральном АО')">Вывезти 15 т грунта в Центральном АО</button>
+        <button type="button" @click="ask('Поднять бригаду на фасад 22 м')">Поднять бригаду на фасад 22 м</button>
+        <button type="button" @click="ask('Разгрузить кирпич манипулятором')">Разгрузить кирпич манипулятором</button>
+      </div>
+    </div>
+    <form class="ai-dispatcher-form" @submit.prevent="recommend">
+      <label class="field-label">Что нужно сделать?
+        <textarea class="field-control field-textarea" x-model="description" rows="3" minlength="5" maxlength="2000" placeholder="Например: выкопать траншею под кабель на 30 метров" required></textarea>
+      </label>
+      <div class="ai-submit-row">
+        <label class="ai-hours-label">Часов работы
+          <input class="field-control" type="number" min="1" max="24" x-model.number="hours" inputmode="numeric">
+        </label>
+        <button class="button button-primary" type="submit" :disabled="loading"><span x-text="loading ? 'Подбираем…' : 'Спросить AI-диспетчера'"></span><span aria-hidden="true">→</span></button>
+      </div>
+      <p class="ai-error" x-show="error" x-text="error" role="alert" x-cloak></p>
+      <article class="ai-result-card" x-show="result" x-transition.opacity x-cloak aria-live="polite">
+        <div class="ai-result-topline"><span>Рекомендация</span><span class="ai-result-badge">ДЕМО-ПОДБОР</span></div>
+        <h3 x-text="result?.category"></h3>
+        <p x-text="result?.reason"></p>
+        <div class="ai-vehicle-recommendation" x-show="result?.vehicles?.length" x-cloak>
+          <template x-for="vehicle in result?.vehicles?.slice(0, 1) ?? []" :key="vehicle.id">
+            <div class="ai-vehicle-row">
+              <img :src="vehicle.photo_url" :alt="`${vehicle.title} в Омске`" loading="lazy" width="74" height="62">
+              <div><strong x-text="vehicle.title"></strong><span x-text="`${vehicle.district} · ${vehicle.price_per_hour.toLocaleString('ru-RU')} ₽/ч`"></span></div>
+            </div>
+          </template>
+        </div>
+        <p class="ai-no-vehicle" x-show="result && !result.vehicles?.length" x-cloak>Подходящей свободной машины пока нет в каталоге. Заявка всё равно поможет найти исполнителя.</p>
+        <div class="ai-budget"><span>Ориентир с учётом минимума</span><strong x-text="formatMoney(result?.estimated_budget)"></strong><small x-text="result ? `${result.hourly_rate.toLocaleString('ru-RU')} ₽/ч · минимум ${result.minimum_hours} ч` : ''"></small></div>
+        <a class="button button-light" :href="orderUrl()">Оформить заявку в 1 клик <span aria-hidden="true">→</span></a>
+        <small class="ai-result-disclaimer" x-text="result?.disclaimer"></small>
+      </article>
+    </form>
+  </div>
+</section>
+<section class="map-section" aria-labelledby="map-title">
+  <div class="site-container">
+    <div class="section-heading"><div><p class="eyebrow">География работы</p><h2 id="map-title">Техника по всему Омску</h2></div><p>Ориентируйтесь на район объекта — исполнители рядом быстрее выходят на связь.</p></div>
+    <div class="district-filter-row" role="group" aria-label="Быстрый фильтр по округам">
+      <button type="button" class="district-filter is-active" data-district-filter="">Все округа</button>
+      <button type="button" class="district-filter" data-district-filter="Кировский АО">Кировский АО <span>(Левый берег)</span></button>
+      <button type="button" class="district-filter" data-district-filter="Советский АО">Советский АО <span>(Нефтяники)</span></button>
+      <button type="button" class="district-filter" data-district-filter="Центральный АО">Центральный АО</button>
+      <button type="button" class="district-filter" data-district-filter="Октябрьский АО">Октябрьский АО</button>
+      <button type="button" class="district-filter" data-district-filter="Ленинский АО">Ленинский АО</button>
+    </div>
+    <div class="map-layout">
+      <div id="omsk-map" class="map-container" data-center-lat="54.9893" data-center-lon="73.3682" data-base-path="{{ base_path }}" data-map-data='{{ map_data|tojson }}' role="region" aria-label="Интерактивная карта спецтехники в Омске"></div>
+      <aside class="map-vehicle-panel" aria-label="Техника на карте">
+        <div class="map-panel-heading"><div><p class="eyebrow">Рядом с объектом</p><h3>Машины на линии</h3></div><span class="map-list-count">{{ vehicles|length }}</span></div>
+        <div class="map-vehicle-list" data-map-vehicle-list>
+          {% for vehicle in vehicles|default([]) %}
+            <button class="map-vehicle-item" type="button" data-map-vehicle="{{ vehicle.id }}" data-district="{{ vehicle.district }}" data-lat="{{ vehicle.lat }}" data-lon="{{ vehicle.lon }}">
+              <img src="{{ vehicle_photo_url(vehicle) }}" alt="{{ vehicle.title }} в {{ vehicle.district }}" loading="lazy" width="68" height="62">
+              <span class="map-vehicle-copy"><strong>{{ vehicle.title }}</strong><small>{{ vehicle.district }} · {{ vehicle.price_per_hour }} ₽/ч</small><span class="availability-pill {% if vehicle.status == 'free' %}availability-free{% else %}availability-busy{% endif %}"><i></i>{% if vehicle.status == 'free' %}Свободен{% elif vehicle.status == 'busy' %}На объекте{% else %}На обслуживании{% endif %}</span></span>
+              <span class="map-item-arrow" aria-hidden="true">↗</span>
+            </button>
+          {% else %}
+            <div class="map-list-empty"><strong>Техника появится здесь</strong><p>Когда владельцы добавят карточки и пройдут модерацию, список обновится.</p></div>
+          {% endfor %}
+        </div>
+        <p class="map-panel-footnote">Положение маркеров — демонстрационные координаты техники.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+<section class="site-container section-pad">
+  <div class="section-heading"><div><p class="eyebrow">На линии</p><h2>Свежие заявки</h2></div><a href="{{ base_path }}/market" class="text-link">Все открытые заявки <span aria-hidden="true">→</span></a></div>
+  {% set open_orders = orders|default([]) %}
+  {% if open_orders %}
+    <div class="order-list">{% for order in open_orders[:3] %}
+      <a class="order-row" href="{{ base_path }}/orders/{{ order.id }}">
+        <span class="order-type">{{ order.category|default('Спецтехника') }}</span>
+        <span class="order-description">{{ order.description|default('Заявка на технику') }}</span>
+        <span class="order-location">{{ order.district|default('Омск') }}</span>
+        <span class="order-price">{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}Предложить цену{% endif %}</span>
+        <span class="order-arrow" aria-hidden="true">↗</span>
+      </a>
+    {% endfor %}</div>
+  {% else %}
+    <div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><div><strong>Пока тихо на линии</strong><p>Открытые заявки появятся здесь. Сейчас можно создать свою или посмотреть доступную технику.</p></div><a class="button button-outline" href="{{ base_path }}/orders/new">Создать заявку</a></div>
+  {% endif %}
+</section>
+<section class="featured-band">
+  <div class="site-container">
+    <div class="section-heading section-heading-light"><div><p class="eyebrow eyebrow-light">Техника рядом</p><h2>В работе у владельцев</h2></div><a href="{{ base_path }}/market" class="text-link text-link-light">Открыть рынок <span aria-hidden="true">→</span></a></div>
+    {% set featured_vehicles = vehicles|default([]) %}
+    {% if featured_vehicles %}
+      <div class="vehicle-grid">{% for vehicle in featured_vehicles[:3] %}
+        <article class="vehicle-card">
+          <div class="vehicle-image"><img src="{{ vehicle_photo_url(vehicle) }}" alt="{{ vehicle.title|default(vehicle.category) }}" loading="lazy"><span class="vehicle-district">{{ vehicle.district|default('Омск') }}</span><span class="availability-pill {% if vehicle.status == 'free' %}availability-free{% else %}availability-busy{% endif %}"><i></i>{% if vehicle.status == 'free' %}Свободен{% elif vehicle.status == 'busy' %}На объекте{% else %}На обслуживании{% endif %}</span></div>
+           <div class="vehicle-info"><p class="eyebrow eyebrow-light">{{ vehicle.category|default('Техника') }}</p><h3><a href="{{ base_path }}/vehicles/{{ vehicle.id }}">{{ vehicle.title|default('Техника владельца') }}</a></h3><div class="vehicle-meta"><span>от <strong>{{ vehicle.price_per_hour|default('—') }} ₽</strong> / час</span><span>минимум {{ vehicle.min_hours|default('—') }} ч</span></div><a class="vehicle-card-order" href="{{ base_path }}/orders/new?category={{ vehicle.category|urlencode }}">Заказать технику <span aria-hidden="true">→</span></a></div>
+        </article>
+      {% endfor %}</div>
+    {% else %}
+      <div class="empty-state empty-state-dark"><span class="empty-mark" aria-hidden="true">—</span><div><strong>Карточки техники скоро появятся</strong><p>Владельцы смогут показать здесь свою технику и условия работы.</p></div><a class="button button-light" href="{{ base_path }}/register">Стать владельцем</a></div>
+    {% endif %}
+  </div>
+</section>
+<section class="site-container closing-cta">
+  <div><p class="eyebrow">Ваш следующий шаг</p><h2>Есть задача —<br><em>давайте разберёмся.</em></h2></div>
+  <div class="closing-actions"><p>Опишите место, дату и нужную категорию. Исполнители увидят заявку и смогут предложить условия.</p><a class="button button-primary" href="{{ base_path }}/orders/new">Оставить заявку <span aria-hidden="true">→</span></a></div>
+</section>
+{% endblock %}

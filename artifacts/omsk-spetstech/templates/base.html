@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17352f">
+  <link rel="icon" type="image/svg+xml" href="{{ base_path }}/static/images/brand-mark.svg?v={{ static_version }}">
+  <title>{% block title %}ОмскСпецТех — техника и грузовые услуги в Омске{% endblock %}</title>
+  <meta name="description" content="{% block description %}Заказ спецтехники и грузовых услуг в Омске.{% endblock %}">
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="ОмскСпецТех">
+  <meta property="og:title" content="{{ self.title()|striptags|trim }}">
+  <meta property="og:description" content="{{ self.description()|striptags|trim }}">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:image" content="{{ og_image_url }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{{ local_business_schema|tojson }}</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        colors: {
+          pine: { 950: '#142a26', 900: '#17352f', 800: '#21463e', 700: '#315d51' },
+          paper: '#f5f3ec', clay: '#e9e3d6', signal: '#c85a32', ink: '#202a27'
+        },
+        fontFamily: { sans: ['Manrope', 'sans-serif'], display: ['Oswald', 'sans-serif'] },
+        boxShadow: { desk: '0 18px 50px rgba(26, 47, 40, .09)' }
+      }}
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ base_path }}/static/css/site.css?v={{ static_version }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  {% if maps_api_key %}
+    <script defer src="https://api-maps.yandex.ru/2.1/?apikey={{ maps_api_key|urlencode }}&amp;lang=ru_RU"></script>
+  {% endif %}
+  {% block head %}{% endblock %}
+  <script defer src="{{ base_path }}/static/js/site.js?v={{ static_version }}"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="{{ base_path }}/static/js/map.js?v={{ static_version }}"></script>
+</head>
+<body class="min-h-screen bg-paper text-ink antialiased">
+  <div class="topline">
+    <div class="site-container flex items-center justify-between gap-4 py-2 text-xs">
+      <span>Диспетчерская спецтехники · Омск и область</span>
+      <span class="hidden sm:inline">Работаем с частными заказчиками и бизнесом</span>
+    </div>
+  </div>
+  <header class="site-header" x-data="{ menuOpen: false, demoOpen: false }">
+    <div class="site-container flex min-h-[76px] items-center justify-between gap-5">
+      <a href="{{ base_path }}/" class="brand" aria-label="ОмскСпецТех — главная">
+        <img class="brand-mark-img" src="{{ base_path }}/static/images/brand-mark.svg?v={{ static_version }}" alt="" width="40" height="40">
+        <span><strong>ОМСК<span>СПЕЦТЕХ</span></strong><small>техника рядом</small></span>
+      </a>
+      <nav class="hidden items-center gap-7 md:flex" aria-label="Основная навигация">
+        <a class="nav-link" href="{{ base_path }}/catalog">Каталог техники</a>
+        <a class="nav-link" href="{{ base_path }}/market">Биржа заявок</a>
+        <a class="nav-link" href="{{ base_path }}/#calculator">Калькулятор</a>
+        {% if user is defined and user %}
+          {% if user.role == 'owner' %}<a class="nav-link" href="{{ base_path }}/cabinet/owner">Кабинет владельца</a>
+          {% elif user.role == 'admin' %}<a class="nav-link" href="{{ base_path }}/admin">Управление</a>
+          {% else %}<a class="nav-link" href="{{ base_path }}/cabinet/client">Мой кабинет</a>{% endif %}
+        {% endif %}
+      </nav>
+      <div class="hidden md:flex items-center gap-2">
+        {% if user is defined and user %}
+          <a class="button button-outline button-small" href="{% if user.role == 'owner' %}{{ base_path }}/cabinet/owner{% elif user.role == 'admin' %}{{ base_path }}/admin{% else %}{{ base_path }}/cabinet/client{% endif %}">{{ user.full_name|default('Личный кабинет') }}</a>
+          <form method="post" action="{{ base_path }}/logout" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small" type="submit">Выйти</button></form>
+        {% else %}
+          <a class="button button-primary button-small" href="{{ base_path }}/login">Войти / Демо-доступ</a>
+          <div class="demo-menu-wrap" @click.away="demoOpen = false">
+            <button class="button button-outline button-small demo-menu-trigger" type="button" @click="demoOpen = !demoOpen" :aria-expanded="demoOpen.toString()">Демо-вход <span aria-hidden="true">⌄</span></button>
+            <div class="demo-menu-panel" x-show="demoOpen" x-transition.opacity x-cloak>
+              <p>Быстрый демо-вход в 1 клик</p>
+              {% for role in ['client', 'owner', 'admin'] %}
+                <form method="post" action="{{ base_path }}/login">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+                  <button type="submit" name="demo_role" value="{{ role }}">{% if role == 'client' %}Войти как Клиент{% elif role == 'owner' %}Войти как Владелец{% else %}Войти как Админ{% endif %}<span aria-hidden="true">→</span></button>
+                </form>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+      <button class="mobile-menu-button md:hidden" type="button" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" :aria-label="menuOpen ? 'Закрыть меню' : 'Открыть меню'" aria-controls="mobile-navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+    <nav id="mobile-navigation" class="mobile-navigation md:hidden" x-show="menuOpen" x-transition.opacity x-cloak aria-label="Мобильная навигация">
+      <a href="{{ base_path }}/catalog">Каталог техники</a>
+      <a href="{{ base_path }}/market">Биржа заявок</a>
+      <a href="{{ base_path }}/#calculator">Калькулятор</a>
+      {% if user is defined and user %}
+        {% if user.role == 'owner' %}<a href="{{ base_path }}/cabinet/owner">Кабинет владельца</a>{% elif user.role == 'admin' %}<a href="{{ base_path }}/admin">Управление</a>{% else %}<a href="{{ base_path }}/cabinet/client">Мой кабинет</a>{% endif %}
+        <form method="post" action="{{ base_path }}/logout" class="mobile-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button type="submit">Выйти</button></form>
+      {% else %}
+        <a href="{{ base_path }}/login">Войти / Демо-доступ</a><a href="{{ base_path }}/register">Регистрация</a>
+        <div class="mobile-demo-menu">
+          <strong>Быстрый демо-вход в 1 клик</strong>
+          {% for role in ['client', 'owner', 'admin'] %}
+            <form method="post" action="{{ base_path }}/login">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+              <button type="submit" name="demo_role" value="{{ role }}">{% if role == 'client' %}Войти как Клиент{% elif role == 'owner' %}Войти как Владелец{% else %}Войти как Админ{% endif %}</button>
+            </form>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </nav>
+  </header>
+  <main id="main-content">
+    {% if flash %}<div class="site-container pt-5" aria-live="polite"><div class="alert alert-{{ flash.kind|default('info') }}" role="status">{{ flash.message }}</div></div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="site-container">
+      <div class="footer-main">
+        <div>
+          <a href="{{ base_path }}/" class="brand brand-footer">
+            <img class="brand-mark-img" src="{{ base_path }}/static/images/brand-mark.svg?v={{ static_version }}" alt="" width="40" height="40">
+            <span><strong>ОМСК<span>СПЕЦТЕХ</span></strong><small>техника рядом</small></span>
+          </a>
+          <p class="footer-copy">Местная диспетчерская для задач, которые не подождут.</p>
+        </div>
+        <div class="demo-access">
+          <p class="eyebrow eyebrow-light">Публичный демо-доступ</p>
+          <p>Перейдите в демо-режим одним нажатием:</p>
+          <div class="demo-login-actions">
+            {% for role in ['client', 'owner', 'admin'] %}
+              <form method="post" action="{{ base_path }}/login">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+                <button class="button button-outline button-small" type="submit" name="demo_role" value="{{ role }}">{% if role == 'client' %}Войти как Клиент{% elif role == 'owner' %}Войти как Владелец{% else %}Войти как Админ{% endif %}</button>
+              </form>
+            {% endfor %}
+          </div>
+          <p class="demo-warning">Демонстрационный доступ. Не вводите реальные персональные или данные компании.</p>
+        </div>
+      </div>
+      <div class="footer-bottom"><span>© ОмскСпецТех</span><span>Омск · Омская область</span></div>
+    </div>
+  </footer>
+</body>
+</html>

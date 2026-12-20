@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — ОмскСпецТех{% endblock %}
+{% block description %}Создайте аккаунт заказчика или владельца спецтехники в ОмскСпецТех.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block content %}
+<section class="site-container form-page register-page">
+  <div class="form-intro"><p class="eyebrow">Начать работу</p><h1>Подключайтесь<br><em>к местной линии.</em></h1><p>Создайте аккаунт клиента или владельца техники.</p><div class="role-note"><strong>Заказчик</strong><span>Разместить заявку и выбрать предложение</span></div><div class="role-note"><strong>Владелец</strong><span>Показывать технику и отвечать на запросы</span></div></div>
+  <form method="post" action="{{ base_path }}/register" class="form-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="form-card-heading"><span class="step-number">01</span><div><h2>Данные аккаунта</h2><p>Заполните основные сведения</p></div></div>
+    {% if errors %}<div class="form-alert" role="alert"><strong>Проверьте форму</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+    <label class="field-label">Тип аккаунта <span class="required">*</span>
+      <select class="field-control" name="role" required><option value="client"{% if form_data is defined and form_data.role == 'client' %} selected{% endif %}>Заказчик</option><option value="owner"{% if form_data is defined and form_data.role == 'owner' %} selected{% endif %}>Владелец техники</option></select>
+    </label>
+    <label class="field-label">Имя <span class="required">*</span><input class="field-control" name="full_name" value="{{ form_data.full_name|default('') if form_data is defined }}" autocomplete="name" required></label>
+    <div class="field-grid">
+      <label class="field-label">Телефон <input class="field-control" type="tel" name="phone" value="{{ form_data.phone|default('') if form_data is defined }}" autocomplete="tel"></label>
+      <label class="field-label">Электронная почта <span class="required">*</span><input class="field-control" type="email" name="email" value="{{ form_data.email|default('') if form_data is defined }}" autocomplete="email" required></label>
+    </div>
+    <label class="field-label">Компания <input class="field-control" name="company_name" value="{{ form_data.company_name|default('') if form_data is defined }}" autocomplete="organization"></label>
+    <label class="field-label">ИНН <input class="field-control" name="inn" value="{{ form_data.inn|default('') if form_data is defined }}" inputmode="numeric"></label>
+    <label class="field-label">Пароль <span class="required">*</span><input class="field-control" type="password" name="password" autocomplete="new-password" required></label>
+    <button class="button button-primary button-full" type="submit">Создать аккаунт <span aria-hidden="true">→</span></button>
+    <p class="auth-switch">Уже зарегистрированы? <a href="{{ base_path }}/login">Войти</a></p>
+  </form>
+</section>
+{% endblock %}

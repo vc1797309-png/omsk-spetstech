@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ vehicle.title }} — аренда спецтехники в Омске{% endblock %}
+{% block description %}{{ vehicle.title }} — аренда техники категории «{{ vehicle.category }}» в {{ vehicle.district }}, Омск. Цена {{ vehicle.price_per_hour }} ₽/час, минимум {{ vehicle.min_hours }} ч.{% endblock %}
+{% block og_type %}product{% endblock %}
+{% block robots %}index, follow{% endblock %}
+{% block head %}
+  <script type="application/ld+json">{{ vehicle_schema|tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="site-container detail-page vehicle-detail-page">
+  <a class="back-link" href="{{ base_path }}/catalog">← Вернуться в каталог</a>
+  <header class="detail-header vehicle-detail-heading">
+    <div><p class="eyebrow">{{ vehicle.category }} · {{ vehicle.district }}</p><h1>{{ vehicle.title }}</h1></div>
+    <span class="availability-pill status-large {% if vehicle.status == 'free' %}availability-free{% else %}availability-busy{% endif %}"><i></i>{% if vehicle.status == 'free' %}Свободен{% elif vehicle.status == 'busy' %}На объекте{% else %}На обслуживании{% endif %}</span>
+  </header>
+  <div class="vehicle-detail-layout">
+    <div>
+      <figure class="vehicle-detail-photo">
+        <img src="{{ vehicle_photo_url(vehicle) }}" alt="{{ vehicle.title }} — {{ vehicle.category }} в {{ vehicle.district }}, Омск" width="1024" height="1024">
+        <figcaption>Демонстрационная фотография техники. Характеристики и доступность уточняйте у владельца.</figcaption>
+      </figure>
+      <section class="detail-block" aria-labelledby="vehicle-specs-title">
+        <h2 id="vehicle-specs-title">Характеристики</h2>
+        <dl class="vehicle-spec-list">
+          <div><dt>Категория</dt><dd>{{ vehicle.category }}</dd></div>
+          <div><dt>Район</dt><dd>{{ vehicle.district }}</dd></div>
+          <div><dt>Минимальный заказ</dt><dd>{{ vehicle.min_hours }} ч</dd></div>
+          {% if vehicle.specs_json is mapping %}
+            {% for key, value in vehicle.specs_json.items() %}<div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+          {% elif vehicle.specs_json %}
+            <div><dt>Описание</dt><dd>{{ vehicle.specs_json }}</dd></div>
+          {% endif %}
+        </dl>
+      </section>
+      <section class="detail-block" aria-labelledby="vehicle-owner-title">
+        <h2 id="vehicle-owner-title">Владелец техники</h2>
+        <p class="detail-description">{{ vehicle.owner.full_name|default('Местный владелец') }} · Омск и Омская область</p>
+      </section>
+    </div>
+    <aside class="detail-aside vehicle-detail-aside">
+      <div class="aside-price"><span>Стоимость аренды</span><strong>{{ vehicle.price_per_hour }} ₽<small> / час</small></strong><span>Минимум {{ vehicle.min_hours }} часа</span></div>
+      <p>Заявка не обязывает к заказу. Владелец подтвердит дату, условия и итоговую стоимость.</p>
+      <a class="button button-primary button-full" href="{{ base_path }}/orders/new?category={{ vehicle.category|urlencode }}&amp;description={{ ('Аренда техники: ' ~ vehicle.title)|urlencode }}">Оставить заявку <span aria-hidden="true">→</span></a>
+      <a class="button button-outline button-full" href="{{ base_path }}/market">Открытые заявки</a>
+    </aside>
+  </div>
+</section>
+{% endblock %}
