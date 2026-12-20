@@ -12,7 +12,23 @@ from app.security import hash_password
 
 
 def seed_demo_data() -> None:
-    """Create the schema and insert demo rows once; run manually, never at app startup."""
+    """Create the schema and refresh demo rows; run manually, never at app startup."""
+    truck_photos = {
+        data["title"]: data["photo_url"]
+        for data in VEHICLE_SEEDS
+        if data["category"] == "Самосвал"
+    }
+    maz_photo = next(
+        (photo for title, photo in truck_photos.items() if " МАЗ," in title),
+        None,
+    )
+    kamaz_photo = next(
+        (photo for title, photo in truck_photos.items() if "КАМАЗ-6520" in title),
+        None,
+    )
+    if maz_photo and kamaz_photo and maz_photo == kamaz_photo:
+        raise ValueError("У самосвалов МАЗ и КАМАЗ должны быть разные фотографии.")
+
     ensure_schema_extensions()
     with SessionLocal.begin() as db:
         users: dict[str, User] = {}
@@ -38,51 +54,46 @@ def seed_demo_data() -> None:
         client = users["client"]
 
         for data in VEHICLE_SEEDS:
-            existing = db.scalar(select(Vehicle.id).where(Vehicle.title == data["title"]))
-            if existing is None:
-                db.add(
-                    Vehicle(
-                        owner_id=owner.id,
-                        category=data["category"],
-                        title=data["title"],
-                        specs_json=data["specs_json"],
-                        price_per_hour=data["price_per_hour"],
-                        min_hours=4,
-                        district=data["district"],
-                        lat=data["lat"],
-                        lon=data["lon"],
-                        status=data["status"],
-                        photo_url="",
-                        is_approved=True,
-                    )
-                )
+            vehicle = db.scalar(select(Vehicle).where(Vehicle.title == data["title"]))
+            if vehicle is None:
+                vehicle = Vehicle(owner_id=owner.id, title=data["title"])
+                db.add(vehicle)
+            vehicle.category = data["category"]
+            vehicle.specs_json = data["specs_json"]
+            vehicle.price_per_hour = data["price_per_hour"]
+            vehicle.min_hours = 4
+            vehicle.district = data["district"]
+            vehicle.lat = data["lat"]
+            vehicle.lon = data["lon"]
+            vehicle.status = data["status"]
+            vehicle.photo_url = data["photo_url"]
+            vehicle.is_approved = True
 
         db.flush()
         for data in order_seeds():
-            existing = db.scalar(
-                select(Order.id).where(
+            order = db.scalar(
+                select(Order).where(
                     Order.client_id == client.id,
                     Order.description == data["description"],
                 )
             )
-            if existing is None:
-                db.add(
-                    Order(
-                        client_id=client.id,
-                        category=data["category"],
-                        district=data["district"],
-                        description=data["description"],
-                        address=data["address"],
-                        lat=data["lat"],
-                        lon=data["lon"],
-                        work_date=data["work_date"],
-                        hours=data["hours"],
-                        distance_km=data["distance_km"],
-                        estimated_price=data["estimated_price"],
-                        status="open",
-                    )
+            if order is None:
+                order = Order(
+                    client_id=client.id,
+                    description=data["description"],
+                    status="open",
                 )
-    print("ОмскСпецТех: демо-данные добавлены или уже присутствуют.")
+                db.add(order)
+            order.category = data["category"]
+            order.district = data["district"]
+            order.address = data["address"]
+            order.lat = data["lat"]
+            order.lon = data["lon"]
+            order.work_date = data["work_date"]
+            order.hours = data["hours"]
+            order.distance_km = data["distance_km"]
+            order.estimated_price = data["estimated_price"]
+    print("ОмскСпецТех: демонстрационные карточки и заявки обновлены.")
 
 
 if __name__ == "__main__":

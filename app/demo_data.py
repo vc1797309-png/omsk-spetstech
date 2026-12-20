@@ -48,6 +48,7 @@ VEHICLE_SEEDS = [
         "lat": 55.0020,
         "lon": 73.3950,
         "status": "free",
+        "photo_url": "/static/images/autocrane.jpg",
     },
     {
         "category": "Манипулятор",
@@ -58,6 +59,7 @@ VEHICLE_SEEDS = [
         "lat": 54.9720,
         "lon": 73.2920,
         "status": "free",
+        "photo_url": "/static/images/manipulator.jpg",
     },
     {
         "category": "Экскаватор-погрузчик",
@@ -68,6 +70,7 @@ VEHICLE_SEEDS = [
         "lat": 54.9730,
         "lon": 73.4380,
         "status": "free",
+        "photo_url": "/static/images/backhoe.jpg",
     },
     {
         "category": "Самосвал",
@@ -78,6 +81,7 @@ VEHICLE_SEEDS = [
         "lat": 55.0090,
         "lon": 73.4150,
         "status": "busy",
+        "photo_url": "/static/images/dumptruck.jpg",
     },
     {
         "category": "Автовышка",
@@ -88,6 +92,7 @@ VEHICLE_SEEDS = [
         "lat": 54.9550,
         "lon": 73.2680,
         "status": "free",
+        "photo_url": "/static/images/aerial.jpg",
     },
     {
         "category": "Автокран",
@@ -98,6 +103,7 @@ VEHICLE_SEEDS = [
         "lat": 54.9870,
         "lon": 73.4640,
         "status": "free",
+        "photo_url": "/static/images/autocrane.jpg",
     },
     {
         "category": "Самосвал",
@@ -108,6 +114,7 @@ VEHICLE_SEEDS = [
         "lat": 54.4880,
         "lon": 73.0350,
         "status": "free",
+        "photo_url": "/static/images/dumptruck-maz.jpg",
     },
     {
         "category": "Манипулятор",
@@ -118,6 +125,7 @@ VEHICLE_SEEDS = [
         "lat": 54.9160,
         "lon": 73.4210,
         "status": "repair",
+        "photo_url": "/static/images/manipulator.jpg",
     },
 ]
 
