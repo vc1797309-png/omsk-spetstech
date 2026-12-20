@@ -185,7 +185,7 @@ class DemoStampAndSignature(Flowable):
         canvas.restoreState()
 
 
-def build_invoice_pdf(order: Order, client: User, bid: Bid | None, vehicle: Vehicle | None) -> bytes:
+def build_invoice_pdf(order: Order, client: User, bid: Bid | None, vehicle: Vehicle | None) -> BytesIO:
     regular_font, bold_font = _register_cyrillic_font()
     buffer = BytesIO()
     document = SimpleDocTemplate(
@@ -327,4 +327,5 @@ def build_invoice_pdf(order: Order, client: User, bid: Bid | None, vehicle: Vehi
         ]
     )
     document.build(content)
-    return buffer.getvalue()
+    buffer.seek(0)
+    return buffer

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -10,10 +9,11 @@ from typing import Any
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from .database import get_db
@@ -33,6 +33,11 @@ from .security import (
 from .services.ai_helper import recommend_equipment
 from .services.dadata_service import find_company_by_inn
 from .services.estimator import CATEGORY_FALLBACK_RATE, estimate_price
+from .services.s3_service import (
+    PhotoStorageError,
+    delete_vehicle_photo,
+    save_vehicle_photo,
+)
 from .services.telegram_service import notify_new_order
 
 
@@ -201,23 +206,6 @@ async def _read_vehicle_photo(form: Any) -> tuple[bytes, str] | None:
     raise ValueError("Разрешены только фотографии JPG, PNG или WebP.")
 
 
-def _save_vehicle_photo(photo: tuple[bytes, str]) -> str:
-    content, extension = photo
-    upload_dir = ARTIFACT_DIR / "static" / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{extension}"
-    (upload_dir / filename).write_bytes(content)
-    return f"/static/uploads/{filename}"
-
-
-def _remove_local_vehicle_photo(photo_url: str) -> None:
-    if not photo_url.startswith("/static/uploads/"):
-        return
-    filename = Path(photo_url).name
-    if filename:
-        (ARTIFACT_DIR / "static" / "uploads" / filename).unlink(missing_ok=True)
-
-
 def _require_page_user(request: Request, db: Session, role: str | None = None) -> User:
     user = get_current_user(request, db)
     if not user:
@@ -231,6 +219,11 @@ def _require_page_user(request: Request, db: Session, role: str | None = None) -
 def health_check(db: Session = Depends(get_db)) -> JSONResponse:
     db.execute(text("SELECT 1"))
     return JSONResponse({"status": "ok", "database": "ok", "service": "omsk-spetstech"})
+
+
+@router.get("/health")
+def container_health_check() -> JSONResponse:
+    return JSONResponse({"status": "ok"})
 
 
 @router.get("/", response_class=HTMLResponse, name="home")
@@ -649,8 +642,8 @@ def invoice_pdf(
     if not selected_bid:
         raise HTTPException(status_code=409, detail="Сначала выберите отклик исполнителя.")
     pdf = build_invoice_pdf(order, order.client, selected_bid, selected_bid.vehicle)
-    return Response(
-        content=pdf,
+    return StreamingResponse(
+        pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="omsk-spetstech-invoice-{order.id}.pdf"'},
     )
@@ -904,7 +897,21 @@ async def vehicle_create(request: Request, db: Session = Depends(get_db)) -> Res
             error=str(exc),
             form_values=dict(form),
         )
-    photo_url = _save_vehicle_photo(photo) if photo else payload.photo_url
+    try:
+        photo_url = (
+            await run_in_threadpool(save_vehicle_photo, photo[0], photo[1])
+            if photo
+            else payload.photo_url
+        )
+    except PhotoStorageError as exc:
+        return _render(
+            request,
+            "vehicle_form.html",
+            db,
+            status_code=503,
+            error=str(exc),
+            form_values=dict(form),
+        )
     vehicle = Vehicle(
         owner_id=owner.id,
         category=payload.category,
@@ -925,7 +932,7 @@ async def vehicle_create(request: Request, db: Session = Depends(get_db)) -> Res
     except Exception:
         db.rollback()
         if photo:
-            _remove_local_vehicle_photo(photo_url)
+            await run_in_threadpool(delete_vehicle_photo, photo_url)
         raise
     _flash(request, "Техника добавлена и отправлена на модерацию.")
     return _redirect("/cabinet/owner")
@@ -949,8 +956,8 @@ async def vehicle_photo_upload(
         photo = await _read_vehicle_photo(form)
         if not photo:
             raise ValueError("Выберите файл фотографии.")
-        new_photo_url = _save_vehicle_photo(photo)
-    except ValueError as exc:
+        new_photo_url = await run_in_threadpool(save_vehicle_photo, photo[0], photo[1])
+    except (ValueError, PhotoStorageError) as exc:
         _flash(request, str(exc), "error")
         return _redirect("/cabinet/owner")
 
@@ -960,10 +967,10 @@ async def vehicle_photo_upload(
         db.commit()
     except Exception:
         db.rollback()
-        _remove_local_vehicle_photo(new_photo_url)
+        await run_in_threadpool(delete_vehicle_photo, new_photo_url)
         raise
     if old_photo_url != new_photo_url:
-        _remove_local_vehicle_photo(old_photo_url)
+        await run_in_threadpool(delete_vehicle_photo, old_photo_url)
     _flash(request, "Фотография техники обновлена.")
     return _redirect("/cabinet/owner")
 

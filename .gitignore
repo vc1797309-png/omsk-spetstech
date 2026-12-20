@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 venv/
 *.db
+static/uploads/*
+!static/uploads/.gitkeep
