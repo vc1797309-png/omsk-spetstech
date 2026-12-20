@@ -6,6 +6,7 @@
   try {
     data = JSON.parse(container.dataset.mapData || "{}");
   } catch {
+    container.textContent = "Не удалось загрузить список техники.";
     return;
   }
 
@@ -13,12 +14,17 @@
     lat: Number(container.dataset.centerLat) || 54.9893,
     lon: Number(container.dataset.centerLon) || 73.3682,
   };
-  const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
-  const orders = Array.isArray(data.orders) ? data.orders : [];
-  const points = [
-    ...vehicles.map((item) => ({ ...item, kind: "Техника" })),
-    ...orders.map((item) => ({ ...item, kind: "Заявка" })),
-  ].filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)));
+  const points = (Array.isArray(data.vehicles) ? data.vehicles : [])
+    .filter((point) => Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lon)))
+    .map((point) => ({ ...point, id: String(point.id) }));
+  const list = document.querySelector("[data-map-vehicle-list]");
+  const listItems = [...(list?.querySelectorAll("[data-map-vehicle]") || [])];
+  const count = document.querySelector(".map-list-count");
+  const filterButtons = [...document.querySelectorAll("[data-district-filter]")];
+  const basePath = container.dataset.basePath || "";
+  const markers = new Map();
+  let activeDistrict = "";
+  let mapInstance = null;
 
   const escapeHtml = (value) =>
     String(value ?? "")
@@ -28,18 +34,97 @@
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#39;");
 
-  function contentFor(point) {
-    const title = point.title || point.category || point.kind;
-    const detail = point.address || point.district || "Омск";
-    return `<strong>${escapeHtml(title)}</strong><br><span>${escapeHtml(point.kind)} · ${escapeHtml(detail)}</span>`;
+  const isFree = (point) => point.status === "free";
+
+  function orderUrl(point) {
+    if (point.order_url) return point.order_url;
+    return `${basePath}/orders/new?category=${encodeURIComponent(point.category || "")}`;
   }
 
+  function popupContent(point) {
+    const status = isFree(point) ? "Свободен" : point.status === "busy" ? "На объекте" : "На обслуживании";
+    const statusClass = isFree(point) ? "map-popup-status-free" : "map-popup-status-busy";
+    return `<div class="map-popup-content"><strong>${escapeHtml(point.title || point.category)}</strong><span>${escapeHtml(point.district || "Омск")}</span><div class="map-popup-price">${Number(point.price_per_hour || 0).toLocaleString("ru-RU")} ₽ <small>/ час</small></div><span class="${statusClass}">${status}</span><a href="${escapeHtml(orderUrl(point))}">Заказать технику <b>→</b></a></div>`;
+  }
+
+  function setSelected(id) {
+    listItems.forEach((item) => {
+      item.classList.toggle("is-selected", item.dataset.mapVehicle === id);
+    });
+  }
+
+  function matchesDistrict(point) {
+    return !activeDistrict || point.district === activeDistrict;
+  }
+
+  function applyFilter() {
+    let visibleCount = 0;
+    listItems.forEach((item) => {
+      const visible = !activeDistrict || item.dataset.district === activeDistrict;
+      item.hidden = !visible;
+      if (visible) visibleCount += 1;
+    });
+    if (count) count.textContent = String(visibleCount);
+    filterButtons.forEach((button) => {
+      const active = button.dataset.districtFilter === activeDistrict;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+
+    markers.forEach(({ point, marker, added }) => {
+      const visible = matchesDistrict(point);
+      if (window.L && marker) {
+        if (visible && !added.value) {
+          marker.addTo(mapInstance);
+          added.value = true;
+        } else if (!visible && added.value) {
+          marker.remove();
+          added.value = false;
+        }
+      } else if (window.ymaps && marker) {
+        if (visible && !added.value) {
+          mapInstance.geoObjects.add(marker);
+          added.value = true;
+        } else if (!visible && added.value) {
+          mapInstance.geoObjects.remove(marker);
+          added.value = false;
+        }
+      }
+    });
+  }
+
+  function focusPoint(id) {
+    const entry = markers.get(id);
+    if (!entry || !mapInstance) return;
+    const { point, marker } = entry;
+    setSelected(id);
+
+    if (window.L) {
+      mapInstance.flyTo([Number(point.lat), Number(point.lon)], 14, { duration: 0.65 });
+      marker.openPopup();
+    } else if (window.ymaps) {
+      mapInstance.setCenter([Number(point.lat), Number(point.lon)], 14, { duration: 250 });
+      marker.balloon.open();
+    }
+  }
+
+  filterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      activeDistrict = button.dataset.districtFilter || "";
+      applyFilter();
+    });
+  });
+
+  listItems.forEach((item) => {
+    item.addEventListener("click", () => focusPoint(item.dataset.mapVehicle));
+  });
+
   function showFallback() {
-    const notice = document.createElement("p");
-    notice.className = "map-loading";
-    notice.setAttribute("role", "status");
-    notice.textContent = "Интерактивная карта временно недоступна. Центр карты: Омск, 54.9893, 73.3682.";
-    container.append(notice);
+    container.replaceChildren();
+    const fallback = document.createElement("div");
+    fallback.className = "map-fallback";
+    fallback.innerHTML = `<strong>Карта временно недоступна</strong><span>Координаты техники указаны как демонстрационный пример для Омска.</span>`;
+    container.append(fallback);
   }
 
   function renderLeaflet() {
@@ -48,27 +133,30 @@
       return;
     }
     container.replaceChildren();
-    const map = window.L.map(container, { scrollWheelZoom: false }).setView(
+    mapInstance = window.L.map(container, { scrollWheelZoom: false }).setView(
       [Number(center.lat), Number(center.lon)],
       11,
     );
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
+    }).addTo(mapInstance);
+
     points.forEach((point) => {
-      const isOrder = point.kind === "Заявка";
-      window.L.circleMarker([Number(point.lat), Number(point.lon)], {
-        radius: isOrder ? 8 : 7,
-        color: isOrder ? "#bd572f" : "#17352f",
-        weight: 2,
-        fillColor: isOrder ? "#e77a4c" : "#477969",
-        fillOpacity: 0.94,
-      })
-        .addTo(map)
-        .bindPopup(contentFor(point));
+      const marker = window.L.circleMarker([Number(point.lat), Number(point.lon)], {
+        radius: 9,
+        color: isFree(point) ? "#17352f" : "#a95b31",
+        weight: 3,
+        fillColor: isFree(point) ? "#4d9777" : "#e89152",
+        fillOpacity: 0.96,
+      }).bindPopup(popupContent(point), { className: "omsk-map-popup" });
+      const added = { value: true };
+      marker.addTo(mapInstance);
+      marker.on("click", () => setSelected(point.id));
+      markers.set(point.id, { point, marker, added });
     });
-    window.setTimeout(() => map.invalidateSize(), 120);
+    applyFilter();
+    window.setTimeout(() => mapInstance.invalidateSize(), 140);
   }
 
   function renderYandex() {
@@ -78,32 +166,34 @@
     }
     window.ymaps.ready(() => {
       container.replaceChildren();
-      const map = new window.ymaps.Map(container, {
+      mapInstance = new window.ymaps.Map(container, {
         center: [Number(center.lat), Number(center.lon)],
         zoom: 11,
         controls: ["zoomControl", "typeSelector"],
       });
       points.forEach((point) => {
-        const placemark = new window.ymaps.Placemark(
+        const marker = new window.ymaps.Placemark(
           [Number(point.lat), Number(point.lon)],
-          { balloonContent: contentFor(point) },
+          { balloonContent: popupContent(point), hintContent: point.title || point.category },
           {
-            preset: point.kind === "Заявка" ? "islands#orangeCircleDotIcon" : "islands#darkGreenCircleDotIcon",
+            preset: isFree(point) ? "islands#darkGreenCircleDotIcon" : "islands#orangeCircleDotIcon",
           },
         );
-        map.geoObjects.add(placemark);
+        const added = { value: true };
+        mapInstance.geoObjects.add(marker);
+        marker.events.add("click", () => setSelected(point.id));
+        markers.set(point.id, { point, marker, added });
       });
+      applyFilter();
     });
   }
 
-  if (window.ymaps) {
-    renderYandex();
-  } else if (window.L) {
-    renderLeaflet();
-  } else {
-    window.addEventListener("load", () => {
-      if (window.ymaps) renderYandex();
-      else renderLeaflet();
-    }, { once: true });
+  function initialize() {
+    if (window.ymaps) renderYandex();
+    else if (window.L) renderLeaflet();
+    else showFallback();
   }
+
+  if (window.ymaps || window.L) initialize();
+  else window.addEventListener("load", initialize, { once: true });
 })();

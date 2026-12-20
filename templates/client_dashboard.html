@@ -4,6 +4,30 @@
 <section class="site-container dashboard-page">
   <div class="dashboard-heading"><div><p class="eyebrow">Кабинет заказчика</p><h1>Добрый день, {{ user.full_name|default('') if user is defined and user else '' }}.</h1><p>Ваши заявки и их текущий статус.</p></div><a class="button button-primary" href="{{ base_path }}/orders/new">Новая заявка <span aria-hidden="true">+</span></a></div>
   {% if user is defined and user %}<div class="profile-strip"><span>{{ user.email|default('') }}</span><span>{{ user.phone|default('Телефон не указан') }}</span><span>Баланс: {{ user.balance|default('—') }} ₽</span></div>{% endif %}
+  {% if user is defined and user %}
+  <form method="post" action="{{ base_path }}/profile/company" class="company-profile-card" data-company-lookup data-api-base="{{ base_path }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+    <div class="company-details-heading"><div><p class="eyebrow">Профиль организации</p><h2>Реквизиты для счетов</h2></div><span>сохраняются в аккаунте</span></div>
+    <label class="field-label">Компания
+      <input class="field-control" type="text" name="company_name" maxlength="200" value="{{ user.company_name|default('') }}" autocomplete="organization" placeholder="Название организации">
+    </label>
+    <div class="inn-lookup-row">
+      <label class="field-label">ИНН
+        <input class="field-control" type="text" name="inn" maxlength="12" inputmode="numeric" value="{{ user.inn|default('') }}" placeholder="10 или 12 цифр">
+      </label>
+      <button class="button button-outline inn-lookup-button" type="button" data-company-lookup-button>Заполнить по ИНН</button>
+    </div>
+    <div class="field-grid">
+      <label class="field-label">КПП
+        <input class="field-control" type="text" name="kpp" maxlength="9" inputmode="numeric" value="{{ user.kpp|default('') }}" placeholder="9 цифр">
+      </label>
+      <label class="field-label">Юридический адрес
+        <input class="field-control" type="text" name="legal_address" maxlength="255" value="{{ user.legal_address|default('') }}" autocomplete="street-address" placeholder="Адрес регистрации организации">
+      </label>
+    </div>
+    <div class="company-profile-actions"><p class="lookup-status" data-company-lookup-status aria-live="polite">Демо-подстановка использует пример организации из Омска.</p><button class="button button-primary" type="submit">Сохранить реквизиты</button></div>
+  </form>
+  {% endif %}
   {% set client_orders = orders|default([]) %}
   {% if client_orders %}<div class="dashboard-list">{% for order in client_orders %}
     <a class="dashboard-row" href="{{ base_path }}/orders/{{ order.id }}"><div><span class="category-tag">{{ order.category|default('Заявка') }}</span><h2>{{ order.description|default('Заявка на технику') }}</h2><p>{{ order.address|default('—') }} · {{ order.work_date|default('Дата не указана') }}</p></div><div class="dashboard-row-status"><span class="status-tag">{{ order_statuses.get(order.status, order.status) if order_statuses is defined else order.status|default('Статус не указан') }}</span><strong>{% if order.estimated_price is defined and order.estimated_price %}{{ order.estimated_price }} ₽{% else %}—{% endif %}</strong></div></a>

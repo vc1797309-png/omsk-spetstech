@@ -11,6 +11,7 @@ def _mock_company(inn: str) -> dict[str, Any]:
     return {
         "inn": inn,
         "name": "ООО «ОмскСпецТех — демо»",
+        "kpp": "550001001",
         "address": "644050, г. Омск, ул. Нефтезаводская, 30",
         "status": "Учебная организация — данные для демонстрации",
         "source": "mock",
@@ -50,6 +51,7 @@ def find_company_by_inn(inn: str) -> dict[str, Any]:
     return {
         "inn": data.get("inn", normalized),
         "name": item.get("value", ""),
+        "kpp": data.get("kpp", ""),
         "address": (data.get("address") or {}).get("value", ""),
         "status": ((data.get("state") or {}).get("status") or "unknown"),
         "source": "dadata",

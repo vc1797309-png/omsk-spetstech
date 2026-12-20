@@ -54,12 +54,9 @@
       {% for vehicle in catalog_vehicles %}
         <article class="catalog-card" data-vehicle-id="{{ vehicle.id }}">
           <div class="catalog-card-image">
-            {% if vehicle.photo_url %}
-              <img src="{{ vehicle.photo_url }}" alt="{{ vehicle.title|default(vehicle.category) }}" loading="lazy">
-            {% else %}
-              <div class="catalog-image-placeholder"><span>{{ vehicle.category|default('Спецтехника') }}</span><b>ОМСК<br>В РАБОТЕ</b></div>
-            {% endif %}
+            <img src="{{ vehicle_photo_url(vehicle) }}" alt="{{ vehicle.title|default(vehicle.category) }} в Омске" loading="lazy">
             <span class="catalog-district">{{ vehicle.district|default('Район не указан') }}</span>
+            <span class="availability-pill {% if vehicle.status == 'free' %}availability-free{% else %}availability-busy{% endif %}"><i></i>{% if vehicle.status == 'free' %}Свободен{% elif vehicle.status == 'busy' %}На объекте{% else %}На обслуживании{% endif %}</span>
           </div>
           <div class="catalog-card-content">
             <div class="catalog-card-heading"><p class="eyebrow">{{ vehicle.category|default('Техника') }}</p><span class="status-tag">{{ vehicle_statuses.get(vehicle.status, vehicle.status) if vehicle_statuses is defined else vehicle.status|default('Статус не указан') }}</span></div>

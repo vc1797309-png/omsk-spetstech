@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote_plus
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from .database import get_db
 from .demo_data import DEMO_ACCOUNTS
@@ -49,6 +52,13 @@ DISTRICTS = [
     "Ленинский АО",
     "Омский район",
 ]
+VEHICLE_DEFAULT_IMAGES = {
+    "Автокран": "autocrane.jpg",
+    "Манипулятор": "manipulator.jpg",
+    "Экскаватор-погрузчик": "backhoe.jpg",
+    "Самосвал": "dumptruck.jpg",
+    "Автовышка": "aerial.jpg",
+}
 VEHICLE_STATUSES = {
     "free": "Свободна",
     "busy": "Занята",
@@ -96,6 +106,7 @@ def _render(
             "admin": "Администратор",
         },
         "maps_api_key": os.getenv("YANDEX_MAPS_API_KEY", ""),
+        "vehicle_photo_url": vehicle_photo_url,
         "today": first_available_date.isoformat(),
         **context,
     }
@@ -144,9 +155,67 @@ def _vehicle_map_data(vehicles: list[Vehicle]) -> list[dict[str, Any]]:
             "lon": vehicle.lon,
             "price_per_hour": float(vehicle.price_per_hour),
             "status": vehicle.status,
+            "photo_url": vehicle_photo_url(vehicle),
+            "order_url": (
+                f"{ROUTE_PREFIX}/orders/new?category={quote_plus(vehicle.category)}"
+            ),
         }
         for vehicle in vehicles
     ]
+
+
+def vehicle_photo_url(vehicle: Vehicle) -> str:
+    photo_url = (vehicle.photo_url or "").strip()
+    if photo_url.startswith("https://"):
+        return photo_url
+    if photo_url.startswith("/static/"):
+        return f"{ROUTE_PREFIX}{photo_url}"
+    filename = VEHICLE_DEFAULT_IMAGES.get(vehicle.category, "hero-omsk-equipment.jpg")
+    return f"{ROUTE_PREFIX}/static/images/{filename}"
+
+
+async def _read_vehicle_photo(form: Any) -> tuple[bytes, str] | None:
+    upload = form.get("photo_file")
+    if not isinstance(upload, StarletteUploadFile) or not upload.filename:
+        return None
+
+    content = await upload.read(8 * 1024 * 1024 + 1)
+    if not content:
+        raise ValueError("Выберите непустой файл фотографии.")
+    if len(content) > 8 * 1024 * 1024:
+        raise ValueError("Размер фотографии не должен превышать 8 МБ.")
+
+    signatures = (
+        (b"\xff\xd8\xff", ".jpg", "image/jpeg"),
+        (b"\x89PNG\r\n\x1a\n", ".png", "image/png"),
+    )
+    for signature, extension, mime_type in signatures:
+        if content.startswith(signature):
+            if upload.content_type not in {None, "", mime_type}:
+                raise ValueError("Тип файла не совпадает с содержимым фотографии.")
+            return content, extension
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        if upload.content_type not in {None, "", "image/webp"}:
+            raise ValueError("Тип файла не совпадает с содержимым фотографии.")
+        return content, ".webp"
+    raise ValueError("Разрешены только фотографии JPG, PNG или WebP.")
+
+
+def _save_vehicle_photo(photo: tuple[bytes, str]) -> str:
+    content, extension = photo
+    upload_dir = ARTIFACT_DIR / "static" / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{extension}"
+    (upload_dir / filename).write_bytes(content)
+    return f"/static/uploads/{filename}"
+
+
+def _remove_local_vehicle_photo(photo_url: str) -> None:
+    if not photo_url.startswith("/static/uploads/"):
+        return
+    filename = Path(photo_url).name
+    if filename:
+        (ARTIFACT_DIR / "static" / "uploads" / filename).unlink(missing_ok=True)
 
 
 def _require_page_user(request: Request, db: Session, role: str | None = None) -> User:
@@ -169,10 +238,11 @@ def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     vehicles = db.scalars(
         select(Vehicle)
         .options(joinedload(Vehicle.owner))
-        .where(Vehicle.is_approved.is_(True), Vehicle.status == "free")
+        .where(Vehicle.is_approved.is_(True))
         .order_by(Vehicle.price_per_hour.asc())
         .limit(8)
     ).all()
+    free_vehicles = [vehicle for vehicle in vehicles if vehicle.status == "free"]
     open_orders = db.scalars(
         select(Order)
         .options(joinedload(Order.client))
@@ -208,12 +278,17 @@ def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         "home.html",
         db,
         vehicles=vehicles,
-        calculator_vehicles=vehicles,
+        calculator_vehicles=free_vehicles,
         catalog_vehicles=vehicles,
         open_orders=open_orders,
         orders=open_orders,
         vehicle_map_data=_vehicle_map_data(vehicles),
         calculator_rates=rates,
+        map_data={
+            "center": {"lat": 54.9893, "lon": 73.3682},
+            "vehicles": _vehicle_map_data(vehicles),
+            "orders": [],
+        },
         open_order_count=db.scalar(select(func.count(Order.id)).where(Order.status == "open")) or 0,
     )
 
@@ -283,11 +358,30 @@ def market_filtered(
 
 
 @router.get("/orders/new", response_class=HTMLResponse, name="order_form")
-def order_form(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+def order_form(
+    request: Request,
+    category: str = "",
+    description: str = "",
+    hours: int = 4,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
     user = get_current_user(request, db)
     if not user or user.role not in {"client", "admin"}:
         return _redirect("/login?next=/orders/new")
-    return _render(request, "order_form.html", db, form_values={})
+    return _render(
+        request,
+        "order_form.html",
+        db,
+        form_values={
+            "category": category if category in CATEGORIES else "",
+            "description": description[:2000],
+            "hours": min(max(hours, 1), 24),
+            "company_name": user.company_name,
+            "inn": user.inn,
+            "kpp": user.kpp,
+            "legal_address": user.legal_address,
+        },
+    )
 
 
 @router.post("/orders/new", response_class=HTMLResponse, name="create_order")
@@ -330,6 +424,12 @@ async def create_order(request: Request, db: Session = Depends(get_db)) -> Respo
             distance_km=payload.distance_km,
             estimated_price=total,
             status="open",
+            company_name=safe_form_value(form, "company_name", user.company_name)[:200],
+            inn=safe_form_value(form, "inn", user.inn)[:12],
+            kpp=safe_form_value(form, "kpp", user.kpp)[:12],
+            legal_address=safe_form_value(
+                form, "legal_address", user.legal_address
+            )[:255],
         )
         db.add(order)
         db.commit()
@@ -566,7 +666,7 @@ async def login_submit(request: Request, db: Session = Depends(get_db)) -> Respo
     form = await request.form()
     require_csrf(request, safe_form_value(form, "csrf_token"))
     demo_role = safe_form_value(form, "demo_role")
-    if demo_role in {"client", "admin"}:
+    if demo_role in {"client", "owner", "admin"}:
         account = next((item for item in DEMO_ACCOUNTS if item["role"] == demo_role), None)
         demo_user = (
             db.scalar(select(User).where(User.email == account["email"]))
@@ -583,7 +683,11 @@ async def login_submit(request: Request, db: Session = Depends(get_db)) -> Respo
                     return _redirect(next_path)
                 return RedirectResponse(next_path, status_code=303)
             return _redirect(
-                "/admin" if demo_user.role == "admin" else "/cabinet/client"
+                "/admin"
+                if demo_user.role == "admin"
+                else "/cabinet/owner"
+                if demo_user.role == "owner"
+                else "/cabinet/client"
             )
         return _render(
             request,
@@ -691,6 +795,35 @@ def client_dashboard(request: Request, db: Session = Depends(get_db)) -> HTMLRes
     return _render(request, "client_dashboard.html", db, orders=orders)
 
 
+@router.post("/profile/company", response_class=HTMLResponse, name="company_profile_update")
+async def company_profile_update(request: Request, db: Session = Depends(get_db)) -> Response:
+    form = await request.form()
+    require_csrf(request, safe_form_value(form, "csrf_token"))
+    user = _require_page_user(request, db)
+    if user.role not in {"client", "owner"}:
+        raise HTTPException(status_code=403, detail="Профиль компании доступен участникам.")
+
+    company_name = safe_form_value(form, "company_name")[:200]
+    inn = "".join(character for character in safe_form_value(form, "inn") if character.isdigit())
+    kpp = "".join(character for character in safe_form_value(form, "kpp") if character.isdigit())
+    legal_address = safe_form_value(form, "legal_address")[:255]
+    dashboard_path = "/cabinet/client" if user.role == "client" else "/cabinet/owner"
+    if inn and len(inn) not in {10, 12}:
+        _flash(request, "ИНН должен содержать 10 или 12 цифр.", "error")
+        return _redirect(dashboard_path)
+    if kpp and len(kpp) != 9:
+        _flash(request, "КПП должен содержать 9 цифр.", "error")
+        return _redirect(dashboard_path)
+
+    user.company_name = company_name
+    user.inn = inn
+    user.kpp = kpp
+    user.legal_address = legal_address
+    db.commit()
+    _flash(request, "Реквизиты компании сохранены.")
+    return _redirect(dashboard_path)
+
+
 @router.get("/cabinet/owner", response_class=HTMLResponse, name="owner_dashboard")
 def owner_dashboard(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     owner = _require_page_user(request, db, role="owner")
@@ -730,7 +863,9 @@ async def vehicle_create(request: Request, db: Session = Depends(get_db)) -> Res
     form = await request.form()
     require_csrf(request, safe_form_value(form, "csrf_token"))
     owner = _require_page_user(request, db, role="owner")
+    photo: tuple[bytes, str] | None = None
     try:
+        photo = await _read_vehicle_photo(form)
         specs: dict[str, str] = {}
         raw_specs = safe_form_value(form, "specs_json")
         if raw_specs:
@@ -769,6 +904,7 @@ async def vehicle_create(request: Request, db: Session = Depends(get_db)) -> Res
             error=str(exc),
             form_values=dict(form),
         )
+    photo_url = _save_vehicle_photo(photo) if photo else payload.photo_url
     vehicle = Vehicle(
         owner_id=owner.id,
         category=payload.category,
@@ -780,12 +916,55 @@ async def vehicle_create(request: Request, db: Session = Depends(get_db)) -> Res
         lat=payload.lat,
         lon=payload.lon,
         status="free",
-        photo_url=payload.photo_url,
+        photo_url=photo_url,
         is_approved=False,
     )
     db.add(vehicle)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        if photo:
+            _remove_local_vehicle_photo(photo_url)
+        raise
     _flash(request, "Техника добавлена и отправлена на модерацию.")
+    return _redirect("/cabinet/owner")
+
+
+@router.post("/vehicles/{vehicle_id}/photo", response_class=HTMLResponse, name="vehicle_photo_upload")
+async def vehicle_photo_upload(
+    vehicle_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> Response:
+    form = await request.form()
+    require_csrf(request, safe_form_value(form, "csrf_token"))
+    owner = _require_page_user(request, db, role="owner")
+    vehicle = db.scalar(
+        select(Vehicle).where(Vehicle.id == vehicle_id, Vehicle.owner_id == owner.id)
+    )
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Техника не найдена.")
+    try:
+        photo = await _read_vehicle_photo(form)
+        if not photo:
+            raise ValueError("Выберите файл фотографии.")
+        new_photo_url = _save_vehicle_photo(photo)
+    except ValueError as exc:
+        _flash(request, str(exc), "error")
+        return _redirect("/cabinet/owner")
+
+    old_photo_url = vehicle.photo_url
+    vehicle.photo_url = new_photo_url
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        _remove_local_vehicle_photo(new_photo_url)
+        raise
+    if old_photo_url != new_photo_url:
+        _remove_local_vehicle_photo(old_photo_url)
+    _flash(request, "Фотография техники обновлена.")
     return _redirect("/cabinet/owner")
 
 
@@ -899,7 +1078,19 @@ async def toggle_user(
 
 @router.post("/api/ai-recommend")
 def ai_recommend(payload: AIRecommendInput, db: Session = Depends(get_db)) -> JSONResponse:
-    return JSONResponse(recommend_equipment(payload.description, db))
+    return JSONResponse(
+        recommend_equipment(payload.description, db, hours=payload.hours)
+    )
+
+
+@router.get("/api/dadata/company/{inn}")
+def dadata_company_lookup(inn: str) -> JSONResponse:
+    try:
+        return JSONResponse(find_company_by_inn(inn))
+    except (ValueError, LookupError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.post("/api/company-lookup")

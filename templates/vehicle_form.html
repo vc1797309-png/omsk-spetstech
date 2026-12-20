@@ -3,7 +3,7 @@
 {% block content %}
 <section class="site-container form-page">
   <div class="form-intro"><p class="eyebrow">Парк техники</p><h1>Добавьте машину<br><em>на линию.</em></h1><p>Заполните карточку — так заказчикам будет проще оценить соответствие своей задаче.</p><div class="form-side-note"><span>02</span><p>Укажите доступность, расположение и минимальное время работы.</p></div></div>
-  <form method="post" action="{{ base_path }}/vehicles/new" class="form-card">
+  <form method="post" action="{{ base_path }}/vehicles/new" class="form-card" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
     <div class="form-card-heading"><span class="step-number">01</span><div><h2>Карточка техники</h2><p>Все значения можно уточнить позже</p></div></div>
     {% if errors %}<div class="form-alert" role="alert"><strong>Проверьте поля</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
@@ -23,7 +23,11 @@
       <label class="field-label">Долгота <input class="field-control" type="number" step="any" name="lon" value="{{ form_data.lon|default('') if form_data is defined }}" inputmode="decimal"></label>
     </div>
     <div class="field-note"><strong>Статус после добавления: «Свободна».</strong><p>Карточка сначала пройдёт проверку администратора. После одобрения статус можно будет менять в кабинете.</p></div>
-    <label class="field-label">Ссылка на фото <input class="field-control" type="url" name="photo_url" value="{{ form_data.photo_url|default('') if form_data is defined }}" placeholder="https://"></label>
+    <label class="field-label">Фотография техники
+      <input class="field-control file-control" type="file" name="photo_file" accept="image/jpeg,image/png,image/webp">
+      <small class="field-hint">JPG, PNG или WebP · до 8 МБ. Файл проверяется и получает безопасное имя.</small>
+    </label>
+    <details class="photo-url-fallback"><summary>Или указать готовую HTTPS-ссылку</summary><input class="field-control" type="url" name="photo_url" value="{{ form_data.photo_url|default('') if form_data is defined }}" placeholder="https://"></details>
     <button class="button button-primary button-full" type="submit">Сохранить карточку <span aria-hidden="true">→</span></button>
   </form>
 </section>

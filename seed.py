@@ -5,15 +5,15 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.database import SessionLocal, engine
+from app.database import SessionLocal, ensure_schema_extensions
 from app.demo_data import DEMO_ACCOUNTS, VEHICLE_SEEDS, order_seeds
-from app.models import Base, Order, User, Vehicle
+from app.models import Order, User, Vehicle
 from app.security import hash_password
 
 
 def seed_demo_data() -> None:
     """Create the schema and insert demo rows once; run manually, never at app startup."""
-    Base.metadata.create_all(bind=engine)
+    ensure_schema_extensions()
     with SessionLocal.begin() as db:
         users: dict[str, User] = {}
         for account in DEMO_ACCOUNTS:

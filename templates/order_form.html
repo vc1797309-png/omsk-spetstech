@@ -36,6 +36,27 @@
       <small class="field-hint">Укажите расстояние до объекта за пределами Омска, если нужен выезд.</small>
     </label>
     <p class="field-hint">Ориентировочную стоимость система рассчитает автоматически с учётом минимального времени и выезда.</p>
+    <section class="company-details" data-company-lookup data-api-base="{{ base_path }}" aria-labelledby="order-company-title">
+      <div class="company-details-heading"><div><p class="eyebrow">Для счёта и документов</p><h3 id="order-company-title">Реквизиты заказчика</h3></div><span>необязательно</span></div>
+      <label class="field-label">Компания
+        <input class="field-control" type="text" name="company_name" maxlength="200" value="{{ form_data.company_name|default('') if form_data is defined }}" autocomplete="organization" placeholder="Название организации">
+      </label>
+      <div class="inn-lookup-row">
+        <label class="field-label">ИНН
+          <input class="field-control" type="text" name="inn" maxlength="12" inputmode="numeric" value="{{ form_data.inn|default('') if form_data is defined }}" placeholder="10 или 12 цифр">
+        </label>
+        <button class="button button-outline inn-lookup-button" type="button" data-company-lookup-button>Заполнить по ИНН</button>
+      </div>
+      <div class="field-grid">
+        <label class="field-label">КПП
+          <input class="field-control" type="text" name="kpp" maxlength="9" inputmode="numeric" value="{{ form_data.kpp|default('') if form_data is defined }}" placeholder="9 цифр">
+        </label>
+        <label class="field-label">Юридический адрес
+          <input class="field-control" type="text" name="legal_address" maxlength="255" value="{{ form_data.legal_address|default('') if form_data is defined }}" autocomplete="street-address" placeholder="Адрес регистрации организации">
+        </label>
+      </div>
+      <p class="lookup-status" data-company-lookup-status aria-live="polite">Демо-подстановка использует пример организации из Омска.</p>
+    </section>
     <div class="form-submit-row"><button class="button button-primary" type="submit">Опубликовать заявку <span aria-hidden="true">→</span></button><p>Отправляя форму, вы создаёте заявку в системе.</p></div>
   </form>
 </section>

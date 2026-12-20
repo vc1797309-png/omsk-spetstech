@@ -27,6 +27,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     company_name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     inn: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    kpp: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    legal_address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     balance: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("1000.00")
     )
@@ -77,6 +79,10 @@ class Order(Base):
     estimated_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", index=True)
     selected_bid_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    company_name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    inn: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    kpp: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    legal_address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     client: Mapped[User] = relationship(back_populates="orders")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 
@@ -40,3 +40,34 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def ensure_schema_extensions() -> None:
+    from .models import Base
+
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE spetstech_users "
+                "ADD COLUMN IF NOT EXISTS kpp VARCHAR(12) NOT NULL DEFAULT ''"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE spetstech_users "
+                "ADD COLUMN IF NOT EXISTS legal_address VARCHAR(255) NOT NULL DEFAULT ''"
+            )
+        )
+        for column, size in (
+            ("company_name", 200),
+            ("inn", 12),
+            ("kpp", 12),
+            ("legal_address", 255),
+        ):
+            connection.execute(
+                text(
+                    f"ALTER TABLE spetstech_orders "
+                    f"ADD COLUMN IF NOT EXISTS {column} VARCHAR({size}) NOT NULL DEFAULT ''"
+                )
+            )

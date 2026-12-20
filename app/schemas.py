@@ -74,6 +74,7 @@ class BidInput(BaseModel):
 
 class AIRecommendInput(BaseModel):
     description: str = Field(min_length=5, max_length=2000)
+    hours: int = Field(default=4, ge=1, le=24)
 
 
 class CompanyLookupInput(BaseModel):

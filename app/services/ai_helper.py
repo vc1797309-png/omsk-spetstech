@@ -7,18 +7,52 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Vehicle
+from .estimator import CATEGORY_FALLBACK_RATE
 
 
 KEYWORDS: dict[str, tuple[str, ...]] = {
-    "Автокран": ("поднять", "подъем", "груз", "балка", "монтаж", "кран"),
-    "Манипулятор": ("манипулятор", "поддон", "паллет", "доставить стройматериал", "перевезти"),
+    "Автокран": ("подъем", "балка", "монтаж", "автокран", "кран", "перекрытие"),
+    "Манипулятор": (
+        "манипулятор",
+        "поддон",
+        "паллет",
+        "доставить стройматериал",
+        "перевезти",
+        "разгрузить",
+        "разгрузка",
+        "кирпич",
+        "фура",
+    ),
     "Экскаватор-погрузчик": ("котлован", "траншея", "копать", "экскаватор", "земляные работы"),
-    "Самосвал": ("щебень", "песок", "грунт", "вывоз", "снег", "сыпуч"),
-    "Автовышка": ("высота", "фасад", "кровля", "обрезка деревьев", "освещение", "вышка"),
+    "Самосвал": (
+        "щебень",
+        "песок",
+        "грунт",
+        "вывоз",
+        "вывезти",
+        "мусор",
+        "отходы",
+        "снег",
+        "сыпуч",
+    ),
+    "Автовышка": (
+        "высота",
+        "фасад",
+        "кровля",
+        "обрезка деревьев",
+        "освещение",
+        "вышка",
+        "этаж",
+        "бригад",
+    ),
 }
 
 
-def recommend_equipment(description: str, db: Session | None = None) -> dict[str, object]:
+def recommend_equipment(
+    description: str,
+    db: Session | None = None,
+    hours: int = 4,
+) -> dict[str, object]:
     text = re.sub(r"\s+", " ", description.lower()).strip()
     scores = {
         category: sum(1 for word in words if word in text)
@@ -33,6 +67,8 @@ def recommend_equipment(description: str, db: Session | None = None) -> dict[str
         reason = f"В описании есть признаки работ для категории «{primary.lower()}»."
 
     available: Iterable[Vehicle] = ()
+    hourly_rate = CATEGORY_FALLBACK_RATE[primary]
+    minimum_hours = 4
     if db is not None:
         available = db.scalars(
             select(Vehicle)
@@ -44,11 +80,21 @@ def recommend_equipment(description: str, db: Session | None = None) -> dict[str
             .order_by(Vehicle.price_per_hour.asc())
             .limit(4)
         ).all()
+        if available:
+            hourly_rate = available[0].price_per_hour
+            minimum_hours = available[0].min_hours
+
+    billable_hours = max(hours, minimum_hours)
+    estimated_budget = hourly_rate * billable_hours
 
     return {
         "category": primary,
         "reason": reason,
         "alternatives": [category for category in ordered[1:3] if scores[category] > 0],
+        "hours": hours,
+        "minimum_hours": minimum_hours,
+        "hourly_rate": float(hourly_rate),
+        "estimated_budget": float(estimated_budget),
         "vehicles": [
             {
                 "id": vehicle.id,
@@ -56,6 +102,7 @@ def recommend_equipment(description: str, db: Session | None = None) -> dict[str
                 "district": vehicle.district,
                 "price_per_hour": float(vehicle.price_per_hour),
                 "min_hours": vehicle.min_hours,
+                "photo_url": vehicle.photo_url,
             }
             for vehicle in available
         ],

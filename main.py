@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.staticfiles import StaticFiles
 
-from app.database import SessionLocal
+from app.database import SessionLocal, ensure_schema_extensions as initialize_schema_extensions
 from app.routes import ROUTE_PREFIX, router, _render
 
 
@@ -38,6 +38,11 @@ app.add_middleware(
 )
 app.mount(STATIC_URL, StaticFiles(directory=str(ARTIFACT_DIR / "static")), name="static")
 app.include_router(router)
+
+
+@app.on_event("startup")
+def ensure_schema_extensions() -> None:
+    initialize_schema_extensions()
 
 
 @app.middleware("http")

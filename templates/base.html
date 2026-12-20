@@ -41,22 +41,20 @@
       <span class="hidden sm:inline">Работаем с частными заказчиками и бизнесом</span>
     </div>
   </div>
-  <header class="site-header" x-data="{ menuOpen: false }">
+  <header class="site-header" x-data="{ menuOpen: false, demoOpen: false }">
     <div class="site-container flex min-h-[76px] items-center justify-between gap-5">
       <a href="{{ base_path }}/" class="brand" aria-label="ОмскСпецТех — главная">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
         <span><strong>ОМСК<span>СПЕЦТЕХ</span></strong><small>техника рядом</small></span>
       </a>
       <nav class="hidden items-center gap-7 md:flex" aria-label="Основная навигация">
-        <a class="nav-link" href="{{ base_path }}/market">Открытые заявки</a>
         <a class="nav-link" href="{{ base_path }}/catalog">Каталог техники</a>
-        <a class="nav-link" href="{{ base_path }}/orders/new">Оставить заявку</a>
+        <a class="nav-link" href="{{ base_path }}/market">Биржа заявок</a>
+        <a class="nav-link" href="{{ base_path }}/#calculator">Калькулятор</a>
         {% if user is defined and user %}
           {% if user.role == 'owner' %}<a class="nav-link" href="{{ base_path }}/cabinet/owner">Кабинет владельца</a>
           {% elif user.role == 'admin' %}<a class="nav-link" href="{{ base_path }}/admin">Управление</a>
           {% else %}<a class="nav-link" href="{{ base_path }}/cabinet/client">Мой кабинет</a>{% endif %}
-        {% else %}
-          <a class="nav-link" href="{{ base_path }}/login">Войти</a>
         {% endif %}
       </nav>
       <div class="hidden md:flex items-center gap-2">
@@ -64,7 +62,19 @@
           <a class="button button-outline button-small" href="{% if user.role == 'owner' %}{{ base_path }}/cabinet/owner{% elif user.role == 'admin' %}{{ base_path }}/admin{% else %}{{ base_path }}/cabinet/client{% endif %}">{{ user.full_name|default('Личный кабинет') }}</a>
           <form method="post" action="{{ base_path }}/logout" class="inline-action-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button class="button button-outline button-small" type="submit">Выйти</button></form>
         {% else %}
-          <a class="button button-primary button-small" href="{{ base_path }}/register">Подключиться</a>
+          <a class="button button-primary button-small" href="{{ base_path }}/login">Войти в кабинет</a>
+          <div class="demo-menu-wrap" @click.away="demoOpen = false">
+            <button class="button button-outline button-small demo-menu-trigger" type="button" @click="demoOpen = !demoOpen" :aria-expanded="demoOpen.toString()">Демо-вход <span aria-hidden="true">⌄</span></button>
+            <div class="demo-menu-panel" x-show="demoOpen" x-transition.opacity x-cloak>
+              <p>Быстрый демо-вход в 1 клик</p>
+              {% for role in ['client', 'owner', 'admin'] %}
+                <form method="post" action="{{ base_path }}/login">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+                  <button type="submit" name="demo_role" value="{{ role }}">{% if role == 'client' %}Войти как Клиент{% elif role == 'owner' %}Войти как Владелец{% else %}Войти как Админ{% endif %}<span aria-hidden="true">→</span></button>
+                </form>
+              {% endfor %}
+            </div>
+          </div>
         {% endif %}
       </div>
       <button class="mobile-menu-button md:hidden" type="button" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-controls="mobile-navigation" aria-label="Открыть меню">
@@ -72,13 +82,24 @@
       </button>
     </div>
     <nav id="mobile-navigation" class="mobile-navigation md:hidden" x-show="menuOpen" x-transition.opacity x-cloak aria-label="Мобильная навигация">
-      <a href="{{ base_path }}/market">Открытые заявки</a>
       <a href="{{ base_path }}/catalog">Каталог техники</a>
-      <a href="{{ base_path }}/orders/new">Оставить заявку</a>
+      <a href="{{ base_path }}/market">Биржа заявок</a>
+      <a href="{{ base_path }}/#calculator">Калькулятор</a>
       {% if user is defined and user %}
         {% if user.role == 'owner' %}<a href="{{ base_path }}/cabinet/owner">Кабинет владельца</a>{% elif user.role == 'admin' %}<a href="{{ base_path }}/admin">Управление</a>{% else %}<a href="{{ base_path }}/cabinet/client">Мой кабинет</a>{% endif %}
         <form method="post" action="{{ base_path }}/logout" class="mobile-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}"><button type="submit">Выйти</button></form>
-      {% else %}<a href="{{ base_path }}/login">Войти</a><a href="{{ base_path }}/register">Регистрация</a>{% endif %}
+      {% else %}
+        <a href="{{ base_path }}/login">Войти в кабинет</a><a href="{{ base_path }}/register">Регистрация</a>
+        <div class="mobile-demo-menu">
+          <strong>Быстрый демо-вход в 1 клик</strong>
+          {% for role in ['client', 'owner', 'admin'] %}
+            <form method="post" action="{{ base_path }}/login">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
+              <button type="submit" name="demo_role" value="{{ role }}">{% if role == 'client' %}Войти как Клиент{% elif role == 'owner' %}Войти как Владелец{% else %}Войти как Админ{% endif %}</button>
+            </form>
+          {% endfor %}
+        </div>
+      {% endif %}
     </nav>
   </header>
   <main id="main-content">
