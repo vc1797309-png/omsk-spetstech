@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Кабинет заказчика — ОмскСпецТех{% endblock %}
+{% block description %}Заявки, предложения владельцев и документы заказчика в личном кабинете ОмскСпецТех.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
 <section class="site-container dashboard-page">
   <div class="dashboard-heading"><div><p class="eyebrow">Кабинет заказчика</p><h1>Добрый день, {{ user.full_name|default('') if user is defined and user else '' }}.</h1><p>Ваши заявки и их текущий статус.</p></div><a class="button button-primary" href="{{ base_path }}/orders/new">Новая заявка <span aria-hidden="true">+</span></a></div>

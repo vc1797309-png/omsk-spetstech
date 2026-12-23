@@ -60,7 +60,7 @@
           </div>
           <div class="catalog-card-content">
             <div class="catalog-card-heading"><p class="eyebrow">{{ vehicle.category|default('Техника') }}</p><span class="status-tag">{{ vehicle_statuses.get(vehicle.status, vehicle.status) if vehicle_statuses is defined else vehicle.status|default('Статус не указан') }}</span></div>
-            <h3>{{ vehicle.title|default('Техника владельца') }}</h3>
+            <h3><a href="{{ base_path }}/vehicles/{{ vehicle.id }}">{{ vehicle.title|default('Техника владельца') }}</a></h3>
             {% if vehicle.specs_json %}
               <div class="catalog-specs">
                 {% if vehicle.specs_json is mapping %}

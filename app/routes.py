@@ -6,10 +6,16 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload
@@ -31,14 +37,22 @@ from .security import (
     verify_password,
 )
 from .services.ai_helper import recommend_equipment
+from .services.assets import static_asset_version
 from .services.dadata_service import find_company_by_inn
 from .services.estimator import CATEGORY_FALLBACK_RATE, estimate_price
+from .services.seo import (
+    LOCAL_BUSINESS_SCHEMA,
+    absolute_site_url,
+    canonical_url,
+    sitemap_xml,
+)
 from .services.s3_service import (
     PhotoStorageError,
     delete_vehicle_photo,
     save_vehicle_photo,
 )
 from .services.telegram_service import notify_new_order
+from .services.vehicle_catalog import vehicle_map_data, vehicle_photo_url
 
 
 OMSK_TZ = timezone(timedelta(hours=6))
@@ -57,13 +71,6 @@ DISTRICTS = [
     "Ленинский АО",
     "Омский район",
 ]
-VEHICLE_DEFAULT_IMAGES = {
-    "Автокран": "autocrane.jpg",
-    "Манипулятор": "manipulator.jpg",
-    "Экскаватор-погрузчик": "backhoe.jpg",
-    "Самосвал": "dumptruck.jpg",
-    "Автовышка": "aerial.jpg",
-}
 VEHICLE_STATUSES = {
     "free": "Свободна",
     "busy": "Занята",
@@ -88,6 +95,7 @@ def _render(
     **context: Any,
 ) -> HTMLResponse:
     current_user = get_current_user(request, db)
+    asset_version = static_asset_version()
     local_now = datetime.now(OMSK_TZ)
     first_available_date = local_now.date()
     if local_now.time().replace(tzinfo=None) >= time(hour=9):
@@ -111,7 +119,16 @@ def _render(
             "admin": "Администратор",
         },
         "maps_api_key": os.getenv("YANDEX_MAPS_API_KEY", ""),
-        "vehicle_photo_url": vehicle_photo_url,
+        "vehicle_photo_url": lambda vehicle: vehicle_photo_url(
+            vehicle, ROUTE_PREFIX, asset_version
+        ),
+        "canonical_url": canonical_url(request, ROUTE_PREFIX),
+        "og_image_url": (
+            f"{absolute_site_url(request, '/static/images/hero-omsk-equipment.jpg', ROUTE_PREFIX)}"
+            f"?v={asset_version}"
+        ),
+        "static_version": asset_version,
+        "local_business_schema": LOCAL_BUSINESS_SCHEMA,
         "today": first_available_date.isoformat(),
         **context,
     }
@@ -147,36 +164,6 @@ def _parse_datetime(value: str) -> datetime:
 
 def _optional_float(value: str, default: float) -> float:
     return default if not value.strip() else float(value)
-
-
-def _vehicle_map_data(vehicles: list[Vehicle]) -> list[dict[str, Any]]:
-    return [
-        {
-            "id": vehicle.id,
-            "title": vehicle.title,
-            "category": vehicle.category,
-            "district": vehicle.district,
-            "lat": vehicle.lat,
-            "lon": vehicle.lon,
-            "price_per_hour": float(vehicle.price_per_hour),
-            "status": vehicle.status,
-            "photo_url": vehicle_photo_url(vehicle),
-            "order_url": (
-                f"{ROUTE_PREFIX}/orders/new?category={quote_plus(vehicle.category)}"
-            ),
-        }
-        for vehicle in vehicles
-    ]
-
-
-def vehicle_photo_url(vehicle: Vehicle) -> str:
-    photo_url = (vehicle.photo_url or "").strip()
-    if photo_url.startswith("https://"):
-        return photo_url
-    if photo_url.startswith("/static/"):
-        return f"{ROUTE_PREFIX}{photo_url}"
-    filename = VEHICLE_DEFAULT_IMAGES.get(vehicle.category, "hero-omsk-equipment.jpg")
-    return f"{ROUTE_PREFIX}/static/images/{filename}"
 
 
 async def _read_vehicle_photo(form: Any) -> tuple[bytes, str] | None:
@@ -226,6 +213,37 @@ def container_health_check() -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
+@router.get("/robots.txt", response_class=PlainTextResponse, name="robots")
+def robots_txt(request: Request) -> PlainTextResponse:
+    sitemap = absolute_site_url(request, "/sitemap.xml", ROUTE_PREFIX)
+    return PlainTextResponse(
+        "User-agent: *\n"
+        "Allow: /\n"
+        f"Disallow: {ROUTE_PREFIX}/admin\n"
+        f"Disallow: {ROUTE_PREFIX}/cabinet\n"
+        f"Sitemap: {sitemap}\n"
+    )
+
+
+@router.get("/sitemap.xml", name="sitemap")
+def sitemap(request: Request, db: Session = Depends(get_db)) -> Response:
+    urls = [
+        absolute_site_url(request, "/", ROUTE_PREFIX),
+        absolute_site_url(request, "/catalog", ROUTE_PREFIX),
+        absolute_site_url(request, "/market", ROUTE_PREFIX),
+    ]
+    vehicle_ids = db.scalars(
+        select(Vehicle.id)
+        .where(Vehicle.is_approved.is_(True))
+        .order_by(Vehicle.id.asc())
+    ).all()
+    urls.extend(
+        absolute_site_url(request, f"/vehicles/{vehicle_id}", ROUTE_PREFIX)
+        for vehicle_id in vehicle_ids
+    )
+    return Response(content=sitemap_xml(urls), media_type="application/xml")
+
+
 @router.get("/", response_class=HTMLResponse, name="home")
 def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     vehicles = db.scalars(
@@ -236,6 +254,12 @@ def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         .limit(8)
     ).all()
     free_vehicles = [vehicle for vehicle in vehicles if vehicle.status == "free"]
+    available_vehicle_count = db.scalar(
+        select(func.count(Vehicle.id)).where(
+            Vehicle.status == "free",
+            Vehicle.is_approved.is_(True),
+        )
+    ) or 0
     open_orders = db.scalars(
         select(Order)
         .options(joinedload(Order.client))
@@ -275,14 +299,23 @@ def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         catalog_vehicles=vehicles,
         open_orders=open_orders,
         orders=open_orders,
-        vehicle_map_data=_vehicle_map_data(vehicles),
+        vehicle_map_data=vehicle_map_data(vehicles, ROUTE_PREFIX),
         calculator_rates=rates,
         map_data={
             "center": {"lat": 54.9893, "lon": 73.3682},
-            "vehicles": _vehicle_map_data(vehicles),
+            "vehicles": vehicle_map_data(vehicles, ROUTE_PREFIX),
             "orders": [],
         },
         open_order_count=db.scalar(select(func.count(Order.id)).where(Order.status == "open")) or 0,
+        active_order_count=db.scalar(
+            select(func.count(Order.id)).where(Order.status.in_(("open", "in_progress")))
+        ) or 0,
+        available_vehicle_count=available_vehicle_count,
+        active_district_count=db.scalar(
+            select(func.count(func.distinct(Vehicle.district))).where(
+                Vehicle.is_approved.is_(True)
+            )
+        ) or 0,
     )
 
 
@@ -308,9 +341,49 @@ def catalog(
         "catalog.html",
         db,
         vehicles=vehicles,
-        vehicle_map_data=_vehicle_map_data(vehicles),
+        vehicle_map_data=vehicle_map_data(vehicles, ROUTE_PREFIX),
         selected_category=category,
         selected_district=district,
+    )
+
+
+@router.get("/vehicles/{vehicle_id:int}", response_class=HTMLResponse, name="vehicle_detail")
+def vehicle_detail(
+    vehicle_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    vehicle = db.scalar(
+        select(Vehicle)
+        .options(joinedload(Vehicle.owner))
+        .where(Vehicle.id == vehicle_id, Vehicle.is_approved.is_(True))
+    )
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Карточка техники не найдена.")
+    return _render(
+        request,
+        "vehicle_detail.html",
+        db,
+        vehicle=vehicle,
+        vehicle_schema={
+            "@context": "https://schema.org",
+            "@type": "Service",
+            "name": vehicle.title,
+            "serviceType": f"Аренда: {vehicle.category}",
+            "areaServed": {"@type": "City", "name": "Омск"},
+            "provider": {"@type": "LocalBusiness", "name": "ОмскСпецТех"},
+            "offers": {
+                "@type": "Offer",
+                "price": float(vehicle.price_per_hour),
+                "priceCurrency": "RUB",
+                "availability": (
+                    "https://schema.org/InStock"
+                    if vehicle.status == "free"
+                    else "https://schema.org/LimitedAvailability"
+                ),
+                "url": canonical_url(request, ROUTE_PREFIX),
+            },
+        },
     )
 
 
@@ -1086,7 +1159,13 @@ async def toggle_user(
 @router.post("/api/ai-recommend")
 def ai_recommend(payload: AIRecommendInput, db: Session = Depends(get_db)) -> JSONResponse:
     return JSONResponse(
-        recommend_equipment(payload.description, db, hours=payload.hours)
+        recommend_equipment(
+            payload.description,
+            db,
+            hours=payload.hours,
+            base_path=ROUTE_PREFIX,
+            asset_version=static_asset_version(),
+        )
     )
 
 

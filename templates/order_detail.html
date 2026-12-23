@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Заявка №{{ order.id|default('') }} — ОмскСпецТех{% endblock %}
+{% block description %}Информация о заявке №{{ order.id|default('') }} на спецтехнику в Омске.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
 {% if order is defined and order %}
 <section class="site-container detail-page">

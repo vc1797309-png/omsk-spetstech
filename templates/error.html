@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Ошибка — ОмскСпецТех{% endblock %}
+{% block description %}Страница ошибки сайта ОмскСпецТех.{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
 <section class="site-container empty-page" role="alert">
   <p class="eyebrow">Диспетчерская · {{ status_code|default('ошибка') }}</p>

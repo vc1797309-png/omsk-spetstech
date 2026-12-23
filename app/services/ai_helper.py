@@ -7,7 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Vehicle
+from .assets import static_asset_version
 from .estimator import CATEGORY_FALLBACK_RATE
+from .vehicle_catalog import vehicle_photo_url
 
 
 KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -52,6 +54,8 @@ def recommend_equipment(
     description: str,
     db: Session | None = None,
     hours: int = 4,
+    base_path: str = "",
+    asset_version: str = "",
 ) -> dict[str, object]:
     text = re.sub(r"\s+", " ", description.lower()).strip()
     scores = {
@@ -102,7 +106,11 @@ def recommend_equipment(
                 "district": vehicle.district,
                 "price_per_hour": float(vehicle.price_per_hour),
                 "min_hours": vehicle.min_hours,
-                "photo_url": vehicle.photo_url,
+                "photo_url": vehicle_photo_url(
+                    vehicle,
+                    base_path,
+                    asset_version or static_asset_version(),
+                ),
             }
             for vehicle in available
         ],
